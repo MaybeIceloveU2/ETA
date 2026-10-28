@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: transit
+          POSTGRES_PASSWORD: transit
+          POSTGRES_DB: transit
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U transit -d transit"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://transit:transit@localhost:5432/transit
+      REDIS_URL: redis://localhost:6379
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: ci-only-password
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint & format
+        run: |
+          npm run lint
+          npm run format:check
+
+      - name: Type-check & build
+        working-directory: apps/api
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Unit tests
+        run: npm test -w apps/api
+
+      - name: Migrate, import sample GTFS, seed
+        run: |
+          npm run db:migrate
+          npm run gtfs:import
+          npm run db:seed
+
+      - name: Smoke test /health
+        working-directory: apps/api
+        run: |
+          node dist/main.js &
+          for i in $(seq 1 20); do
+            curl -sf localhost:3000/health && break
+            sleep 1
+          done
+          curl -sf localhost:3000/health | grep -q '"status":"ok"'
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t transit-api .
