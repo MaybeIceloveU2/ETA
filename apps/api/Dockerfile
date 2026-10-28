@@ -15,6 +15,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 RUN npm ci -w apps/api --include-workspace-root=false --omit=dev
 COPY --from=build /repo/apps/api/dist apps/api/dist
+COPY apps/api/drizzle apps/api/drizzle
 WORKDIR /repo/apps/api
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

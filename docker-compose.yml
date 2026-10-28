@@ -36,6 +36,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD:-transit}@db:5432/${POSTGRES_DB:-transit}
       REDIS_URL: redis://redis:6379
       PORT: 3000
+      RUN_MIGRATIONS: 'true'
     ports:
       - '3000:3000'
     depends_on:
