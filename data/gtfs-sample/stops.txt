@@ -1,0 +1,13 @@
+stop_id,stop_name,stop_lat,stop_lon,location_type
+S01,S Potsdam Hauptbahnhof,52.3917,13.0667,
+S02,Alter Markt/Landtag,52.3956,13.0611,
+S03,Platz der Einheit/West,52.3981,13.0574,
+S04,Nauener Tor,52.4033,13.0585,
+S05,Puschkinallee,52.4087,13.0595,
+S06,Am Schragen,52.4135,13.0608,
+S07,Rote Kaserne,52.4192,13.0626,
+S08,Campus Jungfernsee,52.4243,13.0738,
+S10,Luisenplatz-Süd/Park Sanssouci,52.3993,13.0478,
+S11,Schloss Charlottenhof,52.3943,13.0298,
+S12,S Park Sanssouci,52.3951,13.013,
+S13,Neues Palais,52.4012,13.0149,

@@ -1,0 +1,13 @@
+route_id,service_id,trip_id,direction_id
+sample-96,daily,sample-96-d0-0,0
+sample-96,daily,sample-96-d0-1,0
+sample-96,daily,sample-96-d0-2,0
+sample-96,daily,sample-96-d1-0,1
+sample-96,daily,sample-96-d1-1,1
+sample-96,daily,sample-96-d1-2,1
+sample-605,daily,sample-605-d0-0,0
+sample-605,daily,sample-605-d0-1,0
+sample-605,daily,sample-605-d0-2,0
+sample-605,daily,sample-605-d1-0,1
+sample-605,daily,sample-605-d1-1,1
+sample-605,daily,sample-605-d1-2,1

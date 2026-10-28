@@ -1,0 +1,3 @@
+route_id,agency_id,route_short_name,route_long_name,route_type,route_color
+sample-96,sample,96,S Potsdam Hauptbahnhof - Campus Jungfernsee,900,E2001A
+sample-605,sample,605,S Potsdam Hauptbahnhof - Neues Palais,700,A5027D
