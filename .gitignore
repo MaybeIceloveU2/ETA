@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# generated Prisma client
+apps/api/src/generated/
+
+# full GTFS feeds are large — download locally, never commit
+data/gtfs/*
+!data/gtfs/.gitkeep
+
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
