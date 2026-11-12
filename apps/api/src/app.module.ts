@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { NetworkModule } from './network/network.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
 @Module({
@@ -10,6 +11,7 @@ import { RedisModule } from './redis/redis.module.js';
     DatabaseModule,
     RedisModule,
     HealthModule,
+    NetworkModule,
   ],
 })
 export class AppModule {}
