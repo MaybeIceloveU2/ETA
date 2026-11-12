@@ -30,7 +30,7 @@ export function exchangePassengers(event: StopEvent, rng: Rng): number {
   const alighting = Math.round(event.load * (0.1 + rng() * 0.25));
   const afterAlighting = event.load - alighting;
 
-  const maxWaiting = Math.round(event.capacity * (event.isOrigin ? 0.5 : 0.2) * event.demand);
+  const maxWaiting = Math.round(event.capacity * (event.isOrigin ? 0.5 : 0.25) * event.demand);
   const waiting = intBetween(rng, 0, Math.max(0, maxWaiting));
   const freeSpace = event.capacity - afterAlighting;
 
