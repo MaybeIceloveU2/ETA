@@ -37,6 +37,7 @@ services:
       REDIS_URL: redis://redis:6379
       PORT: 3000
       RUN_MIGRATIONS: 'true'
+      DEVICE_API_KEY: ${DEVICE_API_KEY:-dev-device-key-change-me}
     ports:
       - '3000:3000'
     depends_on:
@@ -44,6 +45,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # Optional: `docker compose --profile demo up` also starts simulated vehicles.
+  # Load routes and vehicles first (npm run gtfs:import && npm run db:seed).
+  simulator:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/simulator/Dockerfile
+    container_name: transit-simulator
+    environment:
+      API_URL: http://api:3000
+      DEVICE_API_KEY: ${DEVICE_API_KEY:-dev-device-key-change-me}
+      SIM_SPEED: ${SIM_SPEED:-1}
+    depends_on:
+      - api
 
 volumes:
   db-data:

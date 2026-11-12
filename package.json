@@ -13,16 +13,17 @@
   },
   "scripts": {
     "dev:api": "npm run start:dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "sim": "npm start -w apps/simulator --",
     "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d db redis",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
-    "gtfs:import": "npm run gtfs:import -w apps/api --",
-    "sim": "npm start -w apps/simulator --",
-    "test": "npm test --workspaces --if-present"
+    "gtfs:import": "npm run gtfs:import -w apps/api --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

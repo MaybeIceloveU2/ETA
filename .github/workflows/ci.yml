@@ -36,6 +36,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       ADMIN_EMAIL: admin@example.com
       ADMIN_PASSWORD: ci-only-password
+      DEVICE_API_KEY: ci-device-key
 
     steps:
       - uses: actions/checkout@v4
@@ -53,13 +54,13 @@ jobs:
           npm run format:check
 
       - name: Type-check & build
-        working-directory: apps/api
         run: |
-          npx tsc --noEmit
+          (cd apps/api && npx tsc --noEmit)
+          (cd apps/simulator && npx tsc --noEmit)
           npm run build
 
-      - name: Unit tests
-        run: npm test -w apps/api
+      - name: Unit tests (api, simulator, web)
+        run: npm test
 
       - name: Migrate, import sample GTFS, seed
         run: |
@@ -67,15 +68,20 @@ jobs:
           npm run gtfs:import
           npm run db:seed
 
-      - name: Smoke test /health
-        working-directory: apps/api
+      - name: End-to-end tests (DB, Redis, WebSocket)
+        run: npm run test:e2e -w apps/api
+
+      - name: Smoke test — API + simulator
         run: |
-          node dist/main.js &
+          (cd apps/api && node dist/main.js &)
           for i in $(seq 1 20); do
             curl -sf localhost:3000/health && break
             sleep 1
           done
           curl -sf localhost:3000/health | grep -q '"status":"ok"'
+          timeout 12 npm run sim -- --interval 2 --seed 1 || true
+          # every seeded vehicle should be on the live map
+          test "$(curl -sf localhost:3000/api/vehicles/live | jq length)" -ge 8
 
   docker:
     runs-on: ubuntu-latest
@@ -83,3 +89,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build API image
         run: docker build -f apps/api/Dockerfile -t transit-api .
+      - name: Build simulator image
+        run: docker build -f apps/simulator/Dockerfile -t transit-simulator .
