@@ -20,7 +20,9 @@
     "db:up": "docker compose up -d db redis",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
-    "gtfs:import": "npm run gtfs:import -w apps/api --"
+    "gtfs:import": "npm run gtfs:import -w apps/api --",
+    "sim": "npm start -w apps/simulator --",
+    "test": "npm test --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
