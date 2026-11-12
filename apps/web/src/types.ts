@@ -1,0 +1,41 @@
+// Mirrors the API's response shapes (apps/api/src/network, apps/api/src/telemetry).
+// A shared types package can replace this copy once more apps need it.
+
+export type CrowdingLevel = 'low' | 'medium' | 'high' | 'unknown';
+export type RouteType = 'bus' | 'tram';
+
+export interface Route {
+  id: string;
+  shortName: string;
+  longName: string | null;
+  type: RouteType;
+  color: string | null;
+  startPoint: string | null;
+  endPoint: string | null;
+  totalDistanceM: number | null;
+  geometry: { type: 'LineString'; coordinates: Array<[number, number]> } | null;
+}
+
+export interface Stop {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface LiveVehicle {
+  vehicleId: string;
+  label: string;
+  capacity: number;
+  lat: number;
+  lon: number;
+  speedKmh: number | null;
+  heading: number | null;
+  passengerCount: number | null;
+  occupancy: number | null;
+  crowding: CrowdingLevel;
+  routeId: string | null;
+  direction: 0 | 1 | null;
+  recordedAt: string;
+  receivedAt: string;
+}

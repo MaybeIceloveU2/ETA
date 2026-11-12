@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { LiveVehicle, Route } from '../types';
+import { badgeTextColor, destination, isSignalLost, movement, secondsAgo } from './format';
+import { isSettled, positionAt, retarget } from './motion';
+
+const route: Route = {
+  id: 'r',
+  shortName: '96',
+  longName: 'A - B',
+  type: 'tram',
+  color: '#e2001a',
+  startPoint: 'Hauptbahnhof',
+  endPoint: 'Campus Jungfernsee',
+  totalDistanceM: 4000,
+  geometry: null,
+};
+
+const vehicle = (patch: Partial<LiveVehicle> = {}): LiveVehicle => ({
+  vehicleId: 'v',
+  label: 'TRAM-1',
+  capacity: 100,
+  lat: 52.4,
+  lon: 13.06,
+  speedKmh: 30,
+  heading: 0,
+  passengerCount: 10,
+  occupancy: 0.1,
+  crowding: 'low',
+  routeId: 'r',
+  direction: 0,
+  recordedAt: '2026-11-12T10:00:00.000Z',
+  receivedAt: '2026-11-12T10:00:00.000Z',
+  ...patch,
+});
+const t0 = Date.parse('2026-11-12T10:00:00.000Z');
+
+describe('format', () => {
+  it('shows the destination for each direction', () => {
+    expect(destination(vehicle(), route)).toBe('Campus Jungfernsee');
+    expect(destination(vehicle({ direction: 1 }), route)).toBe('Hauptbahnhof');
+    expect(destination(vehicle(), undefined)).toBe('Not in service');
+  });
+
+  it('describes movement and lost signals', () => {
+    expect(movement(vehicle(), t0)).toBe('30 km/h');
+    expect(movement(vehicle({ speedKmh: 0 }), t0)).toBe('At a stop');
+    expect(isSignalLost(vehicle(), t0 + 31_000)).toBe(true);
+    expect(movement(vehicle(), t0 + 31_000)).toBe('Signal lost');
+  });
+
+  it('formats relative times', () => {
+    expect(secondsAgo(null, t0)).toBe('waiting for data');
+    expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 500)).toBe('just now');
+    expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 12_000)).toBe('12 s ago');
+    expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 180_000)).toBe('3 min ago');
+  });
+
+  it('picks a readable text colour for line badges', () => {
+    expect(badgeTextColor('#e2001a')).toBe('#ffffff');
+    expect(badgeTextColor('#ffd100')).toBe('#14213d');
+    expect(badgeTextColor(null)).toBe('#ffffff');
+  });
+});
+
+describe('motion', () => {
+  const a = { lat: 52.4, lon: 13.06 };
+  const b = { lat: 52.401, lon: 13.061 };
+
+  it('places a new vehicle without animating', () => {
+    const track = retarget(undefined, a, 0, 3000);
+    expect(positionAt(track, 0)).toEqual(a);
+    expect(isSettled(track, 0)).toBe(true);
+  });
+
+  it('glides between updates', () => {
+    const track = retarget(retarget(undefined, a, 0, 3000), b, 1000, 3000);
+    const mid = positionAt(track, 2500);
+    expect(mid.lat).toBeCloseTo((a.lat + b.lat) / 2, 6);
+    expect(positionAt(track, 9999)).toEqual(b);
+  });
+
+  it('continues from the drawn position when a new update arrives mid-glide', () => {
+    const first = retarget(retarget(undefined, a, 0, 2000), b, 0, 2000);
+    const second = retarget(first, a, 1000, 2000);
+    expect(second.from.lat).toBeCloseTo((a.lat + b.lat) / 2, 6);
+  });
+
+  it('jumps instead of gliding across long distances', () => {
+    const far = { lat: 52.5, lon: 13.2 };
+    const track = retarget(retarget(undefined, a, 0, 3000), far, 0, 3000);
+    expect(track.durationMs).toBe(0);
+  });
+});
