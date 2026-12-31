@@ -52,7 +52,7 @@ export type LocatedVehicle = Pick<
   offRouteM: number | null;
 };
 
-export type ArrivalStatus = 'at_stop' | 'approaching' | 'after_turnaround';
+export type ArrivalStatus = 'at_stop' | 'leaving' | 'approaching' | 'after_turnaround';
 
 export interface Arrival {
   vehicleId: string;
@@ -106,30 +106,33 @@ export function computeArrivals(
     const stopped = v.speedKmh !== null && v.speedKmh < config.atStopMaxKmh;
     const base = { vehicleId: v.vehicleId, label: v.label, routeId: v.routeId };
 
-    // Same direction: at the stop, or approaching it. A passed stop is not an arrival.
+    // Same direction. The stop area is atStopRadiusM either side of the stop: in it, a vehicle
+    // is at the stop when stopped or still before the stop, and leaving once moving past it.
+    // Beyond the area after the stop it is no longer listed.
     for (const visit of byRouteDirection.get(`${v.routeId}:${v.direction}`) ?? []) {
-      const speedMs = config.commercialKmh[visit.routeType] / 3.6;
-      if (Math.abs(visit.alongM - x) <= config.atStopRadiusM && stopped) {
+      const ahead = visit.alongM - x;
+      if (ahead < -config.atStopRadiusM) continue; // passed
+      if (ahead <= config.atStopRadiusM) {
+        // GPS noise can put a vehicle that just left a few metres before the stop; it then
+        // shows "At stop" for one reading rather than a false "Now" for the next round trip
         arrivals.push({
           ...base,
           ...served(visit),
           etaSeconds: 0,
-          status: 'at_stop',
+          status: stopped || ahead >= 0 ? 'at_stop' : 'leaving',
           crowding: v.crowding,
         });
         break;
       }
-      if (visit.alongM > x) {
-        const eta = (visit.alongM - x) / speedMs - ageS;
-        arrivals.push({
-          ...base,
-          ...served(visit),
-          etaSeconds: Math.max(0, eta),
-          status: 'approaching',
-          crowding: v.crowding,
-        });
-        break;
-      }
+      const speedMs = config.commercialKmh[visit.routeType] / 3.6;
+      arrivals.push({
+        ...base,
+        ...served(visit),
+        etaSeconds: Math.max(0, ahead / speedMs - ageS),
+        status: 'approaching',
+        crowding: v.crowding,
+      });
+      break;
     }
 
     // Opposite direction: drive to the terminus, wait, then come back to the stop

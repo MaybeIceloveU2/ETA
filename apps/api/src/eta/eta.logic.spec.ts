@@ -62,18 +62,22 @@ describe('computeArrivals', () => {
     expect(outbound(nauenerTor, [vehicle({ recordedAt: secondsAgo(10) })])[0].etaSeconds).toBe(128);
   });
 
-  it('reports a stopped vehicle next to the stop as at_stop', () => {
-    const [a] = outbound(nauenerTor, [vehicle({ alongM: 1530, speedKmh: 0 })]);
-    expect(a).toMatchObject({ status: 'at_stop', etaSeconds: 0 });
+  // Stop area: 30 m either side of Nauener Tor (1506–1566 m)
+  it.each([
+    ['stopped just before the stop', 1530, 0, 'at_stop'],
+    ['stopped just after the stop', 1550, 0, 'at_stop'],
+    ['moving within 30 m before the stop', 1510, 30, 'at_stop'],
+    ['speed unknown before the stop', 1530, null, 'at_stop'],
+    ['moving past the stop, inside the area', 1550, 30, 'leaving'],
+    ['speed unknown past the stop, inside the area', 1550, null, 'leaving'],
+    ['moving 31 m before the stop', 1505, 30, 'approaching'],
+  ] as const)('%s → %s', (_, alongM, speedKmh, status) => {
+    const [a] = outbound(nauenerTor, [vehicle({ alongM, speedKmh })]);
+    expect(a).toMatchObject({ status, ...(status === 'approaching' ? {} : { etaSeconds: 0 }) });
   });
 
-  it('does not treat an unknown speed as stopped', () => {
-    const [a] = outbound(nauenerTor, [vehicle({ alongM: 1530, speedKmh: null })]);
-    expect(a).toMatchObject({ status: 'approaching' });
-  });
-
-  it('does not list a vehicle that has passed the stop in that direction', () => {
-    expect(outbound(nauenerTor, [vehicle({ alongM: 1550, speedKmh: 30 })])).toEqual([]);
+  it('does not list a vehicle that has left the stop area in that direction', () => {
+    expect(outbound(nauenerTor, [vehicle({ alongM: 1567, speedKmh: 30 })])).toEqual([]);
   });
 
   it.each([

@@ -57,9 +57,14 @@ export const ETA_CONFIG = {
 Rules, with `x` = vehicle distance and `a` = stop distance, both in metres in the **same direction of travel**:
 
 1. Skip a vehicle that has no route or direction, whose reading is older than `maxAgeS`, or that is more than `maxOffRouteM` from the line.
-2. **At the stop:** `|a - x| <= atStopRadiusM` and speed below `atStopMaxKmh` → ETA 0, `status: 'at_stop'`. A null speed does not count as stopped.
-3. **Approaching:** otherwise, if `a > x` → `(a - x) / commercial speed`, `status: 'approaching'`.
-4. **Passed:** otherwise the vehicle is not an arrival in this direction.
+2. **Stop area:** `atStopRadiusM` either side of the stop. Inside it the ETA is 0:
+   - stopped (speed below `atStopMaxKmh`), or not yet past the stop (`a >= x`) → `status: 'at_stop'`
+   - moving past the stop (`a < x`, speed not known to be below `atStopMaxKmh`) → `status: 'leaving'`, shown as `Leaving` in aqua
+
+   Decided after `eval:eta` on 2026-12-31: with only "stopped" counting as at the stop, GPS noise put 0.3 % of vehicles that had just left a few metres before the stop, and they were listed as arriving in ~0 s although the next visit was 20+ min later.
+
+3. **Approaching:** `a - x > atStopRadiusM` → `(a - x) / commercial speed`, `status: 'approaching'`.
+4. **Passed:** `x - a > atStopRadiusM`, so the vehicle has left the stop area and is not an arrival in this direction.
 5. **After turnaround:** a vehicle on the same route in the _opposite_ direction → time to its terminus + `layoverS` + time from the new origin to the stop, `status: 'after_turnaround'`. If it is already standing at the terminus, use half of `layoverS`.
 6. For rules 3 and 5, subtract the age of the reading (`now - recordedAt`) and clamp at 0.
 7. Drop results above `maxEtaS`, sort ascending, apply the limit.
@@ -118,7 +123,7 @@ CROSS JOIN LATERAL (
 - A stop list or search field in the panel, so ETA also works by keyboard and without the map.
 - Arrivals section in the panel: `LineBadge`, destination, time, `Occupancy`. Clicking a row selects that vehicle.
 - Refresh every 10 s. Cancel the old request when the stop changes. Count down locally from the moment the response **arrived**, not from `generatedAt`, so a wrong phone clock cannot shift the ETA.
-- Text, as a tested function in `lib/format.ts`: `At stop` · under 45 s `Now` · otherwise rounded minutes, `3 min`. Prefix `after_turnaround` with `about`.
+- Text, as a tested function in `lib/format.ts`: `At stop` · `Leaving` (aqua) · under 45 s `Now` · otherwise rounded minutes, `3 min`. Prefix `after_turnaround` with `about`.
 - Loading, error (keep the last result, say it may be outdated) and empty state (`No vehicles on the way right now`).
 
 ### 3.5 Tests
@@ -130,7 +135,9 @@ Unit tests for `eta.logic.ts`. Tram 96, outbound stop positions: Hauptbahnhof 0,
 | Vehicle at 578 m moving, stop at 1536 m, fresh reading   | 138 s (958 m at 25 km/h) |
 | Same, reading 10 s old                                   | 128 s                    |
 | At 1530 m, 0 km/h, stop at 1536 m                        | `at_stop`, 0 s           |
-| At 1550 m, 30 km/h, stop at 1536 m                       | not an outbound arrival  |
+| At 1510 m, 30 km/h, stop at 1536 m                       | `at_stop`, 0 s           |
+| At 1550 m, 30 km/h, stop at 1536 m                       | `leaving`, 0 s           |
+| At 1567 m, 30 km/h, stop at 1536 m                       | not an outbound arrival  |
 | Reading 61 s old, or 200 m off the line                  | skipped                  |
 | Outbound, standing at 4279 m, stop is the inbound origin | `after_turnaround`, 34 s |
 | Two vehicles                                             | sorted by ETA            |

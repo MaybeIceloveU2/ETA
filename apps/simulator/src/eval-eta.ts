@@ -40,7 +40,7 @@ const GPS_NOISE_M = 8;
 /** Vehicles start spread out mid-route; skip the first minutes so every run looks "steady". */
 const WARM_UP_S = 10 * 60;
 /** Pass criteria (mean absolute error). If they fail, find the cause; do not raise them. */
-const LIMITS: Record<Exclude<ArrivalStatus, 'at_stop'>, number> = {
+const LIMITS: Record<Exclude<ArrivalStatus, 'at_stop' | 'leaving'>, number> = {
   approaching: 30,
   after_turnaround: 60,
 };
@@ -223,7 +223,7 @@ function run(network: Network): Sample[] {
     });
     for (const [stopId, visits] of network.visits) {
       for (const a of computeArrivals(visits, located, { now, limit: 100 })) {
-        if (a.status === 'at_stop') continue;
+        if (a.status === 'at_stop' || a.status === 'leaving') continue;
         const key = `${a.vehicleId}|${stopId}|${a.direction}`;
         pending.set(key, [
           ...(pending.get(key) ?? []),
