@@ -5,8 +5,10 @@ import type { LiveVehicle, Route } from '../types';
 import {
   arrivalText,
   badgeTextColor,
+  crowdingSummary,
   destination,
   isSignalLost,
+  localHour,
   movement,
   secondsAgo,
   secondsLeft,
@@ -154,5 +156,42 @@ describe('weatherLook', () => {
     [2, true, 'light', 'none', 'Partly cloudy'],
   ] as const)('code %i, day %s: %s theme, %s', (code, isDay, theme, effect, label) => {
     expect(weatherLook(code, isDay)).toEqual({ theme, effect, label });
+  });
+});
+
+describe('crowding history text', () => {
+  const empty = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    occupancy: null as number | null,
+    level: 'unknown' as 'low' | 'medium' | 'high' | 'unknown',
+    samples: 0,
+  }));
+  const withData = empty.map((h) =>
+    h.hour === 8
+      ? { ...h, occupancy: 0.9, level: 'high' as const, samples: 50 }
+      : h.hour === 14
+        ? { ...h, occupancy: 0.3, level: 'low' as const, samples: 50 }
+        : h,
+  );
+
+  it('says when there is no history at all', () => {
+    expect(crowdingSummary(empty, 8)).toBe('No history yet. It builds up as vehicles report.');
+  });
+
+  it('describes the current hour and the busiest one', () => {
+    expect(crowdingSummary(withData, 14)).toBe(
+      'Usually plenty of seats at this hour. Busiest around 08:00.',
+    );
+  });
+
+  it('says when the current hour has no data yet', () => {
+    expect(crowdingSummary(withData, 3)).toBe(
+      'No history for this hour yet. Busiest around 08:00.',
+    );
+  });
+
+  it('reads the hour in the given time zone, summer time included', () => {
+    expect(localHour(Date.UTC(2026, 0, 15, 12, 0), 'Europe/Berlin')).toBe(13);
+    expect(localHour(Date.UTC(2026, 6, 15, 12, 0), 'Europe/Berlin')).toBe(14);
   });
 });

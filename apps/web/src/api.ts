@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import type { ArrivalsResponse, LiveVehicle, Route, Stop } from './types';
+import type { ArrivalsResponse, CrowdingHistory, LiveVehicle, Route, Stop } from './types';
 
 /** Empty in dev (Vite proxies to the API); set VITE_API_URL when the API is on another origin. */
 const API_URL = import.meta.env.VITE_API_URL ?? '';
@@ -136,6 +136,32 @@ export function useArrivals(stopId: string | null, refreshMs = 10_000): Arrivals
 }
 
 /** Re-renders every `ms` so relative times ("12 s ago") stay current. */
+export type HistoryState =
+  { status: 'loading' } | { status: 'ready'; data: CrowdingHistory } | { status: 'error' };
+
+/** Usual crowding per hour for a line; loaded once per line + direction (it changes slowly). */
+export function useCrowdingHistory(routeId: string | null, direction: 0 | 1 | null): HistoryState {
+  const key = routeId ? `${routeId}:${direction ?? ''}` : null;
+  const [result, setResult] = useState<{ key: string; state: HistoryState } | null>(null);
+
+  useEffect(() => {
+    if (!key || !routeId) return;
+    const controller = new AbortController();
+    const query = direction === null ? '' : `?direction=${direction}`;
+    getJson<CrowdingHistory>(
+      `/api/routes/${encodeURIComponent(routeId)}/crowding${query}`,
+      controller.signal,
+    )
+      .then((data) => setResult({ key, state: { status: 'ready', data } }))
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ key, state: { status: 'error' } });
+      });
+    return () => controller.abort();
+  }, [key, routeId, direction]);
+
+  return result?.key === key ? result.state : { status: 'loading' };
+}
+
 export function useNow(ms = 1000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
