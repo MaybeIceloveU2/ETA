@@ -116,7 +116,11 @@ export function crowdingLevel(
   capacity: number,
 ): CrowdingLevel {
   if (passengerCount == null || capacity <= 0) return 'unknown';
-  const ratio = passengerCount / capacity;
+  return levelForRatio(passengerCount / capacity);
+}
+
+/** Level for an occupancy ratio, e.g. 0.6 → medium. Shared with crowding history. */
+export function levelForRatio(ratio: number): CrowdingLevel {
   if (ratio >= CROWDING_THRESHOLDS.high) return 'high';
   if (ratio >= CROWDING_THRESHOLDS.medium) return 'medium';
   return 'low';

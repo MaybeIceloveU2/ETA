@@ -2,6 +2,13 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { asc, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { routeStops, routes, stops, vehicles } from '../db/schema.js';
+import {
+  hourlyCrowding,
+  LOCAL_TIMEZONE,
+  MIN_SAMPLES_PER_HOUR,
+  type HourCrowding,
+  type HourRow,
+} from './crowding.logic.js';
 
 /** GeoJSON LineString as returned by PostGIS ST_AsGeoJSON. */
 export interface LineStringGeoJson {
@@ -32,6 +39,16 @@ export interface RouteStop {
 export interface RouteDetail extends RouteSummary {
   /** Ordered stops per direction: key "0" = outbound, "1" = inbound */
   stops: Record<'0' | '1', RouteStop[]>;
+}
+
+export interface CrowdingHistory {
+  routeId: string;
+  /** null: both directions together */
+  direction: 0 | 1 | null;
+  days: number;
+  timezone: string;
+  minSamples: number;
+  hours: HourCrowding[];
 }
 
 export interface NearbyStop {
@@ -65,6 +82,44 @@ export class NetworkService {
       .from(routes)
       .where(eq(routes.isActive, true))
       .orderBy(routes.type, routes.shortName);
+  }
+
+  /** Typical occupancy per hour of the day over the last `days`, from gps_logs (UC003). */
+  async crowdingHistory(
+    routeId: string,
+    direction: 0 | 1 | undefined,
+    days: number,
+  ): Promise<CrowdingHistory> {
+    const [route] = await this.db
+      .select({ id: routes.id })
+      .from(routes)
+      .where(eq(routes.id, routeId));
+    if (!route) throw new NotFoundException(`Route ${routeId} not found`);
+
+    // shortcut: every reading counts once, so vehicles waiting at a stop weigh a little more;
+    // weight by distance or by trip if real data shows that matters
+    const { rows } = await this.db.execute<HourRow>(sql`
+      SELECT extract(hour FROM g.recorded_at AT TIME ZONE ${LOCAL_TIMEZONE})::int AS hour,
+             avg(g.passenger_count::float8 / v.capacity) AS occupancy,
+             count(*)::int AS samples
+      FROM gps_logs g
+      JOIN vehicles v ON v.id = g.vehicle_id
+      WHERE g.route_id = ${routeId}
+        AND g.passenger_count IS NOT NULL
+        AND v.capacity > 0
+        AND g.recorded_at >= now() - make_interval(days => ${days}::int)
+        AND (${direction ?? null}::smallint IS NULL OR g.direction = ${direction ?? null}::smallint)
+      GROUP BY 1
+    `);
+
+    return {
+      routeId,
+      direction: direction ?? null,
+      days,
+      timezone: LOCAL_TIMEZONE,
+      minSamples: MIN_SAMPLES_PER_HOUR,
+      hours: hourlyCrowding(rows),
+    };
   }
 
   async getRoute(id: string): Promise<RouteDetail> {
