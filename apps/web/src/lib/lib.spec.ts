@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveVehicle, Route } from '../types';
-import { badgeTextColor, destination, isSignalLost, movement, secondsAgo } from './format';
+import {
+  arrivalText,
+  badgeTextColor,
+  destination,
+  isSignalLost,
+  movement,
+  secondsAgo,
+  secondsLeft,
+} from './format';
 import { isSettled, positionAt, retarget } from './motion';
 
 const route: Route = {
@@ -53,6 +61,21 @@ describe('format', () => {
     expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 500)).toBe('just now');
     expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 12_000)).toBe('12 s ago');
     expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 180_000)).toBe('3 min ago');
+  });
+
+  it('words arrival times like a departure board', () => {
+    expect(arrivalText('at_stop', 0)).toBe('At stop');
+    expect(arrivalText('leaving', 0)).toBe('Leaving');
+    expect(arrivalText('approaching', 44)).toBe('Now');
+    expect(arrivalText('approaching', 45)).toBe('1 min');
+    expect(arrivalText('approaching', 138)).toBe('2 min');
+    expect(arrivalText('after_turnaround', 20)).toBe('about 1 min');
+    expect(arrivalText('after_turnaround', 700)).toBe('about 12 min');
+  });
+
+  it('counts down from when the answer arrived, never below zero', () => {
+    expect(secondsLeft(138, t0, t0 + 10_000)).toBe(128);
+    expect(secondsLeft(5, t0, t0 + 10_000)).toBe(0);
   });
 
   it('picks a readable text colour for line badges', () => {

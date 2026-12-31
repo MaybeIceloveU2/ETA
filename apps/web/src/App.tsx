@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useLiveVehicles, useNetwork, useNow } from './api';
+import { useArrivals, useLiveVehicles, useNetwork, useNow } from './api';
 import { LiveMap } from './components/LiveMap';
 import { VehiclePanel } from './components/VehiclePanel';
 
@@ -8,6 +8,8 @@ export function App() {
   const live = useLiveVehicles();
   const now = useNow();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
+  const arrivals = useArrivals(selectedStopId);
   const [focusRequest, setFocusRequest] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
@@ -28,6 +30,16 @@ export function App() {
   const routes = network.status === 'ready' ? network.data.routes : [];
   const stops = network.status === 'ready' ? network.data.stops : [];
 
+  // A vehicle and a stop are never selected at the same time
+  const selectVehicle = (id: string | null) => {
+    setSelectedId(id);
+    if (id) setSelectedStopId(null);
+  };
+  const selectStop = (id: string | null) => {
+    setSelectedStopId(id);
+    if (id) setSelectedId(null);
+  };
+
   return (
     <main className="app">
       <LiveMap
@@ -35,21 +47,27 @@ export function App() {
         stops={stops}
         vehicles={live.vehicles}
         selectedId={selectedId}
+        selectedStopId={selectedStopId}
         focusRequest={focusRequest}
-        onSelect={setSelectedId}
+        onSelect={selectVehicle}
+        onSelectStop={selectStop}
       />
       <VehiclePanel
         routes={routes}
+        stops={stops}
         vehicles={vehicleList}
         connection={live.connection}
         lastUpdateAt={live.lastUpdateAt}
         now={now}
         selectedId={selectedId}
         onSelect={(id) => {
-          setSelectedId(id);
+          selectVehicle(id);
           setFocusRequest((n) => n + 1);
         }}
         onClearSelection={() => setSelectedId(null)}
+        selectedStop={stops.find((s) => s.id === selectedStopId)}
+        arrivals={arrivals}
+        onSelectStop={selectStop}
         expanded={expanded}
         onToggle={() => setExpanded((e) => !e)}
       />

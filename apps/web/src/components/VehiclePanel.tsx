@@ -1,11 +1,14 @@
-import type { Connection } from '../api';
+import type { ArrivalsState, Connection } from '../api';
 import { destination, isSignalLost, movement, secondsAgo } from '../lib/format';
-import type { LiveVehicle, Route } from '../types';
+import type { LiveVehicle, Route, Stop } from '../types';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
+import { StopArrivals } from './StopArrivals';
+import { StopSearch } from './StopSearch';
 
 interface Props {
   routes: Route[];
+  stops: Stop[];
   vehicles: LiveVehicle[];
   connection: Connection;
   lastUpdateAt: string | null;
@@ -13,6 +16,9 @@ interface Props {
   selectedId: string | null;
   onSelect: (vehicleId: string) => void;
   onClearSelection: () => void;
+  selectedStop: Stop | undefined;
+  arrivals: ArrivalsState;
+  onSelectStop: (stopId: string | null) => void;
   expanded: boolean;
   onToggle: () => void;
 }
@@ -26,6 +32,7 @@ const CONNECTION_TEXT: Record<Connection, string> = {
 export function VehiclePanel(props: Props) {
   const {
     routes,
+    stops,
     vehicles,
     connection,
     lastUpdateAt,
@@ -33,6 +40,9 @@ export function VehiclePanel(props: Props) {
     selectedId,
     onSelect,
     onClearSelection,
+    selectedStop,
+    arrivals,
+    onSelectStop,
     expanded,
     onToggle,
   } = props;
@@ -53,7 +63,7 @@ export function VehiclePanel(props: Props) {
 
       <header className="panel__header">
         <h1 className="brand">
-          <span className="brand__sign" aria-hidden="true">
+          <span className="stop-sign" aria-hidden="true">
             H
           </span>
           Potsdam Live
@@ -66,7 +76,19 @@ export function VehiclePanel(props: Props) {
               : CONNECTION_TEXT[connection]}
           </span>
         </p>
+        <StopSearch stops={stops} onSelect={onSelectStop} />
       </header>
+
+      {selectedStop && (
+        <StopArrivals
+          stop={selectedStop}
+          arrivals={arrivals}
+          routeById={routeById}
+          now={now}
+          onSelectVehicle={onSelect}
+          onClose={() => onSelectStop(null)}
+        />
+      )}
 
       {selected && (
         <section className="detail" aria-label={`Selected vehicle ${selected.label}`}>

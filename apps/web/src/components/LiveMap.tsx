@@ -78,12 +78,18 @@ interface Props {
   stops: Stop[];
   vehicles: Map<string, LiveVehicle>;
   selectedId: string | null;
+  selectedStopId: string | null;
   /** Incremented when the list asks the map to fly to the selected vehicle */
   focusRequest: number;
   onSelect: (vehicleId: string | null) => void;
+  onSelectStop: (stopId: string | null) => void;
 }
 
-export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onSelect }: Props) {
+/** Stop circles are only 2.5 px wide when zoomed out, so a click counts within this many pixels. */
+const STOP_HIT_PX = 10;
+
+export function LiveMap(props: Props) {
+  const { routes, stops, vehicles, selectedId, selectedStopId, focusRequest } = props;
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -92,8 +98,10 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
   const tracks = useRef(new Map<string, Track>());
   const latest = useRef(vehicles);
   const frame = useRef(0);
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  const onSelectRef = useRef(props.onSelect);
+  onSelectRef.current = props.onSelect;
+  const onSelectStopRef = useRef(props.onSelectStop);
+  onSelectStopRef.current = props.onSelectStop;
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
 
@@ -150,6 +158,19 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
           paint: {
             'line-color': ['get', 'color'],
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 6],
+          },
+        });
+        m.addLayer({
+          id: 'stop-selected',
+          type: 'circle',
+          source: 'stops',
+          filter: ['==', ['get', 'id'], ''],
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 9, 16, 15],
+            'circle-color': '#00843d',
+            'circle-opacity': 0.22,
+            'circle-stroke-color': '#00843d',
+            'circle-stroke-width': 2,
           },
         });
         // Stops look like German "Haltestelle" signs: green ring on signal yellow
@@ -230,10 +251,26 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
 
         const vehicleLayers = ['vehicle-ring', 'vehicle-body'];
         m.on('click', (e) => {
-          const hit = m.queryRenderedFeatures(e.point, { layers: vehicleLayers })[0];
-          onSelectRef.current(hit ? String(hit.properties.id) : null);
+          // A vehicle under the pointer wins over a stop
+          const vehicle = m.queryRenderedFeatures(e.point, { layers: vehicleLayers })[0];
+          if (vehicle) return onSelectRef.current(String(vehicle.properties.id));
+          const { x, y } = e.point;
+          const box: [[number, number], [number, number]] = [
+            [x - STOP_HIT_PX, y - STOP_HIT_PX],
+            [x + STOP_HIT_PX, y + STOP_HIT_PX],
+          ];
+          const nearest = m
+            .queryRenderedFeatures(box, { layers: ['stops'] })
+            .map((f) => {
+              const p = m.project((f.geometry as GeoJSON.Point).coordinates as [number, number]);
+              return { id: String(f.properties.id), gap: Math.hypot(p.x - x, p.y - y) };
+            })
+            .sort((a, b) => a.gap - b.gap)[0];
+          if (nearest) return onSelectStopRef.current(nearest.id);
+          onSelectRef.current(null);
+          onSelectStopRef.current(null);
         });
-        for (const layer of vehicleLayers) {
+        for (const layer of [...vehicleLayers, 'stops']) {
           m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
           m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
         }
@@ -280,6 +317,13 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
       });
     }
   }, [ready, routes, stops]);
+
+  // ---- highlight the selected stop ----
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    map.setFilter('stop-selected', ['==', ['get', 'id'], selectedStopId ?? '']);
+  }, [ready, selectedStopId]);
 
   // ---- vehicles: start a glide for every vehicle that reported something new ----
   useEffect(() => {

@@ -1,6 +1,6 @@
 # web
 
-Passenger map (UC004, UC003): React 19 + Vite + MapLibre GL JS 6.
+Passenger map (UC004, UC003) and arrivals at a stop (UC002): React 19 + Vite + MapLibre GL JS 6.
 
 ```bash
 npm run dev:web          # from repo root → http://localhost:5173 (API must run on :3000)
@@ -19,6 +19,8 @@ origin. Environment variables (optional):
 | `api.ts`                      | REST loading and the Socket.IO live connection                  |
 | `components/LiveMap.tsx`      | MapLibre layers for routes, stops and vehicles; smooth movement |
 | `components/VehiclePanel.tsx` | Vehicles by line, selected-vehicle details                      |
+| `components/StopArrivals.tsx` | Departure board for a selected stop (UC002)                     |
+| `components/StopSearch.tsx`   | Find a stop by name, for keyboard use without the map           |
 | `lib/motion.ts`               | Gliding between position updates                                |
 | `lib/format.ts`               | Wording, destination, badge contrast                            |
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import type { LiveVehicle, Route, Stop } from './types';
+import type { ArrivalsResponse, LiveVehicle, Route, Stop } from './types';
 
 /** Empty in dev (Vite proxies to the API); set VITE_API_URL when the API is on another origin. */
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`);
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, { signal });
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return (await response.json()) as T;
 }
@@ -84,6 +84,55 @@ export function useLiveVehicles(): LiveState {
   }, []);
 
   return state;
+}
+
+export interface ArrivalsState {
+  status: 'loading' | 'ready' | 'error';
+  /** Last good answer; kept on error so the list does not vanish */
+  data: ArrivalsResponse | null;
+  /** Date.now() when `data` arrived. Countdowns start here, so a wrong phone clock cannot shift them. */
+  receivedAt: number;
+}
+
+const LOADING: ArrivalsState = { status: 'loading', data: null, receivedAt: 0 };
+
+/** Next vehicles at a stop, refreshed every 10 s. The old request is cancelled when the stop changes. */
+export function useArrivals(stopId: string | null, refreshMs = 10_000): ArrivalsState {
+  const [state, setState] = useState<ArrivalsState & { stopId: string | null }>({
+    ...LOADING,
+    stopId: null,
+  });
+
+  useEffect(() => {
+    if (!stopId) return;
+    let controller: AbortController | undefined;
+    const load = () => {
+      controller?.abort();
+      controller = new AbortController();
+      getJson<ArrivalsResponse>(
+        `/api/stops/${encodeURIComponent(stopId)}/arrivals`,
+        controller.signal,
+      )
+        .then((data) => setState({ status: 'ready', data, receivedAt: Date.now(), stopId }))
+        .catch((error: Error) => {
+          if (error.name === 'AbortError') return;
+          setState((s) =>
+            s.stopId === stopId
+              ? { ...s, status: 'error' }
+              : { ...LOADING, status: 'error', stopId },
+          );
+        });
+    };
+    load();
+    const id = setInterval(load, refreshMs);
+    return () => {
+      clearInterval(id);
+      controller?.abort();
+    };
+  }, [stopId, refreshMs]);
+
+  // Until the new stop answers, never show the previous stop's arrivals
+  return state.stopId === stopId ? state : LOADING;
 }
 
 /** Re-renders every `ms` so relative times ("12 s ago") stay current. */

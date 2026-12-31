@@ -39,3 +39,24 @@ export interface LiveVehicle {
   recordedAt: string;
   receivedAt: string;
 }
+
+// apps/api/src/eta
+export type ArrivalStatus = 'at_stop' | 'leaving' | 'approaching' | 'after_turnaround';
+
+export interface Arrival {
+  vehicleId: string;
+  label: string;
+  routeId: string;
+  /** Direction when the vehicle serves this stop */
+  direction: 0 | 1;
+  destination: string;
+  etaSeconds: number;
+  status: ArrivalStatus;
+  crowding: CrowdingLevel;
+}
+
+export interface ArrivalsResponse {
+  stop: { id: string; name: string };
+  generatedAt: string;
+  arrivals: Arrival[];
+}
