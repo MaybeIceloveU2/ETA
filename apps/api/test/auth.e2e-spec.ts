@@ -20,6 +20,7 @@ const PASSWORD = 'correct horse battery';
 const ADMIN = `e2e-admin-${STAMP}@example.com`;
 const PASSENGER = `e2e-passenger-${STAMP}@example.com`;
 const LOCKED = `e2e-locked-${STAMP}@example.com`;
+const RACED = `e2e-raced-${STAMP}@example.com`;
 
 /** The `sid=…` part of a Set-Cookie header, ready to send back as a Cookie header. */
 function sessionCookie(res: request.Response): string {
@@ -144,5 +145,13 @@ describe('Admin login (e2e)', () => {
 
     // Other accounts are not affected
     await logout(sessionCookie(await login(ADMIN).expect(204)));
+  });
+
+  it('counts guesses sent all at once: only 5 are checked, the rest get 429', async () => {
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => login(RACED, `parallel guess ${i}`)),
+    );
+    const statuses = answers.map((r) => r.status).sort();
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429, 429, 429, 429, 429]);
   });
 });

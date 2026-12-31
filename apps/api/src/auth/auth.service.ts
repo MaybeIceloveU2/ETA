@@ -15,6 +15,7 @@ import { REDIS } from '../redis/redis.module.js';
 import {
   LOGIN_MAX_FAILURES,
   LOGIN_WINDOW_S,
+  addressBucket,
   loginFailureKey,
   SESSION_TTL_S,
   sessionKey,
@@ -36,8 +37,19 @@ export class AuthService {
 
   /** Checks the password and opens a session. Returns the token for the cookie. */
   async login({ email, password }: LoginInput, ip: string): Promise<string> {
-    const failKey = loginFailureKey(email, ip);
-    if (Number((await this.redis.get(failKey)) ?? 0) >= LOGIN_MAX_FAILURES) {
+    // Count the attempt before checking the password, in one atomic step. Reading the count first
+    // would let many requests sent at once all pass before any of them is counted.
+    const failKey = loginFailureKey(email, addressBucket(ip));
+    const counted = await this.redis
+      .multi()
+      .incr(failKey)
+      .expire(failKey, LOGIN_WINDOW_S, 'NX')
+      .exec();
+    const [countError, attempts] = counted?.[0] ?? [
+      new Error('login limiter: no reply from Redis'),
+    ];
+    if (countError) throw countError; // never let the limiter fail open
+    if (Number(attempts) > LOGIN_MAX_FAILURES) {
       throw new HttpException(
         'Too many failed logins. Try again in 15 minutes.',
         HttpStatus.TOO_MANY_REQUESTS,
@@ -57,7 +69,6 @@ export class AuthService {
     // real account and does not tell an attacker which emails exist
     const matches = await bcrypt.compare(password, user?.passwordHash ?? (await this.dummy()));
     if (!user || !matches) {
-      await this.redis.multi().incr(failKey).expire(failKey, LOGIN_WINDOW_S, 'NX').exec();
       throw new UnauthorizedException('Wrong email or password');
     }
 

@@ -64,5 +64,27 @@ export function readCookie(header: string | undefined, name: string): string | u
 export const sessionKey = (token: string) =>
   `session:${createHash('sha256').update(token).digest('hex')}`;
 
-/** Failed logins are counted per account and address, so one attacker cannot lock out everyone. */
+/**
+ * The part of a client address one person controls. IPv4 as is (also when Node reports it as
+ * `::ffff:1.2.3.4`); IPv6 cut to its /64, because one home connection gets a whole /64 and could
+ * otherwise take a new address for every guess.
+ */
+export function addressBucket(ip: string): string {
+  const v4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (v4) return v4[1];
+  if (!ip.includes(':')) return ip;
+  const address = ip.split('%')[0].toLowerCase(); // drop a zone id like %eth0
+  const [head, tail = ''] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const right = address.includes('::') && tail ? tail.split(':') : [];
+  const zeros = Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0');
+  const groups = [...left, ...zeros, ...right].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, ''));
+  return `${groups.join(':')}::/64`;
+}
+
+/**
+ * Failed logins are counted per account and address bucket, so one attacker cannot lock out
+ * everyone. shortcut: no account-wide cap, so many addresses together still get 5 guesses each;
+ * add one (with a delay rather than a lockout) before the admin page faces the internet.
+ */
 export const loginFailureKey = (email: string, ip: string) => `login-fail:${email}:${ip}`;

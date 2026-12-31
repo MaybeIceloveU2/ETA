@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { loginFailureKey, readCookie, sessionKey, validateLogin } from './auth.logic.js';
+import {
+  addressBucket,
+  loginFailureKey,
+  readCookie,
+  sessionKey,
+  validateLogin,
+} from './auth.logic.js';
 
 describe('validateLogin', () => {
   it('accepts an email and password, normalising the email', () => {
@@ -51,6 +57,28 @@ describe('readCookie', () => {
 
   it.each([undefined, '', 'nonsense', 'sid'])('returns undefined for %j', (header) => {
     expect(readCookie(header, 'sid')).toBeUndefined();
+  });
+});
+
+describe('addressBucket', () => {
+  it.each([
+    ['127.0.0.1', '127.0.0.1'],
+    ['::ffff:127.0.0.1', '127.0.0.1'],
+    ['::FFFF:192.168.1.20', '192.168.1.20'],
+    ['2001:db8:85a3:1234:5678:9abc:def0:1', '2001:db8:85a3:1234::/64'],
+    ['2001:0db8:0000:0042:0000:8a2e:0370:7334', '2001:db8:0:42::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['2001:DB8:1:2::abcd', '2001:db8:1:2::/64'],
+    ['fe80::1%eth0', 'fe80:0:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+    ['::', '0:0:0:0::/64'],
+  ])('%s -> %s', (ip, bucket) => {
+    expect(addressBucket(ip)).toBe(bucket);
+  });
+
+  it('puts every address of one /64 in the same bucket', () => {
+    expect(addressBucket('2001:db8:1:2:aaaa::1')).toBe(addressBucket('2001:db8:1:2:ffff:1:2:3'));
+    expect(addressBucket('2001:db8:1:3::1')).not.toBe(addressBucket('2001:db8:1:2::1'));
   });
 });
 
