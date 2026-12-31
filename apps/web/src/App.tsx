@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { useArrivals, useLiveVehicles, useNetwork, useNow } from './api';
 import { LiveMap } from './components/LiveMap';
 import { VehiclePanel } from './components/VehiclePanel';
+import { useTheme } from './lib/theme';
 
 export function App() {
   const network = useNetwork();
   const live = useLiveVehicles();
   const now = useNow();
+  const { choice: themeChoice, setChoice: setThemeChoice, theme } = useTheme();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const arrivals = useArrivals(selectedStopId);
@@ -42,7 +44,11 @@ export function App() {
 
   return (
     <main className="app">
+      {/* shortcut: a new theme rebuilds the map (style + layers) and resets the view; switch with
+          setStyle if themes start changing on their own, e.g. by time of day */}
       <LiveMap
+        key={theme}
+        theme={theme}
         routes={routes}
         stops={stops}
         vehicles={live.vehicles}
@@ -70,6 +76,8 @@ export function App() {
         onSelectStop={selectStop}
         expanded={expanded}
         onToggle={() => setExpanded((e) => !e)}
+        themeChoice={themeChoice}
+        onThemeChange={setThemeChoice}
       />
     </main>
   );

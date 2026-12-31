@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ArrivalsState, Connection } from '../api';
 import { destination, isSignalLost, movement, secondsAgo } from '../lib/format';
 import { readPref, writePref } from '../lib/prefs';
+import type { ThemeChoice } from '../lib/theme';
 import type { LiveVehicle, Route, Stop } from '../types';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
@@ -23,6 +24,8 @@ interface Props {
   onSelectStop: (stopId: string | null) => void;
   expanded: boolean;
   onToggle: () => void;
+  themeChoice: ThemeChoice;
+  onThemeChange: (choice: ThemeChoice) => void;
 }
 
 const WIDE_SCREEN = '(min-width: 721px)';
@@ -50,6 +53,8 @@ export function VehiclePanel(props: Props) {
     onSelectStop,
     expanded,
     onToggle,
+    themeChoice,
+    onThemeChange,
   } = props;
   const [collapsed, setCollapsed] = useState(() => readPref('panel-collapsed') === '1');
   const panelRef = useRef<HTMLElement>(null);
@@ -112,14 +117,26 @@ export function VehiclePanel(props: Props) {
             {collapsed ? 'Show list' : 'Hide list'}
           </button>
         </div>
-        <p className={`status status--${connection}`} aria-live="polite">
-          <span className="status__dot" aria-hidden="true" />
-          <span>
-            {connection === 'live'
-              ? `Live, updated ${secondsAgo(lastUpdateAt, now)}`
-              : CONNECTION_TEXT[connection]}
-          </span>
-        </p>
+        <div className="panel__status-row">
+          <p className={`status status--${connection}`} aria-live="polite">
+            <span className="status__dot" aria-hidden="true" />
+            <span>
+              {connection === 'live'
+                ? `Live, updated ${secondsAgo(lastUpdateAt, now)}`
+                : CONNECTION_TEXT[connection]}
+            </span>
+          </p>
+          <select
+            className="theme-select"
+            aria-label="Colour theme"
+            value={themeChoice}
+            onChange={(e) => onThemeChange(e.target.value as ThemeChoice)}
+          >
+            <option value="auto">Auto</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
         <StopSearch stops={stops} onSelect={onSelectStop} />
       </header>
 

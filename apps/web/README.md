@@ -24,5 +24,6 @@ origin. Environment variables (optional):
 | `lib/motion.ts`               | Gliding between position updates                                |
 | `lib/format.ts`               | Wording, destination, badge contrast                            |
 | `lib/prefs.ts`                | Panel width and hidden list, kept between visits                |
+| `lib/theme.ts`                | Light / dark / auto theme, follows the system setting           |
 
 Crowding is shown three ways (ring colour, people icons, words) so it never relies on colour alone.

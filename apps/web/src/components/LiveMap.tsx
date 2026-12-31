@@ -13,22 +13,55 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { isSignalLost, routeColor } from '../lib/format';
 import { isSettled, positionAt, retarget, type Track } from '../lib/motion';
+import type { Theme } from '../lib/theme';
 import type { CrowdingLevel, LiveVehicle, Route, Stop } from '../types';
 
 // MapLibre 6 with a bundler: tell it where Vite put the worker file
 setWorkerUrl(workerUrl);
 
-/** Free vector tiles, no API key. Override with VITE_MAP_STYLE. */
-const STYLE_URL = import.meta.env.VITE_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/positron';
+/** Free vector tiles, no API key. VITE_MAP_STYLE overrides both themes. */
+const STYLE_URL: Record<Theme, string> = {
+  light: import.meta.env.VITE_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/positron',
+  dark: import.meta.env.VITE_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/dark',
+};
+
+/** Map colours that sit on the base map, so they change with the theme. */
+const MAP_INK: Record<
+  Theme,
+  { ground: string; casing: string; label: string; halo: string; shade: string }
+> = {
+  light: {
+    ground: '#e9edf2',
+    casing: '#ffffff',
+    label: '#14213d',
+    halo: '#ffffff',
+    shade: '#14213d',
+  },
+  dark: {
+    ground: '#1c1d20',
+    casing: '#2b2d31',
+    label: '#f1f2f4',
+    halo: '#1c1d20',
+    shade: '#ffffff',
+  },
+};
 const POTSDAM: [number, number] = [13.058, 52.4];
 
 /** Used when the tile server cannot be reached: routes and vehicles still work on a plain background. */
-const OFFLINE_STYLE: StyleSpecification = {
-  version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e9edf2' } }],
-};
+function offlineStyle(theme: Theme): StyleSpecification {
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {},
+    layers: [
+      {
+        id: 'background',
+        type: 'background',
+        paint: { 'background-color': MAP_INK[theme].ground },
+      },
+    ],
+  };
+}
 
 const CROWDING_COLOR: Record<CrowdingLevel, string> = {
   low: '#2e9e5b',
@@ -48,14 +81,36 @@ function panelPadding() {
     : { ...none, left: Math.round(rect.right) };
 }
 
-async function loadStyle(): Promise<string | StyleSpecification> {
+/** OpenFreeMap "dark" is near-black; lift it to the greys of the panel. Unknown layer ids are skipped. */
+const DARK_GREYS: Record<string, [property: string, colour: string]> = {
+  background: ['background-color', '#232529'],
+  landuse_residential: ['fill-color', '#272a2e'],
+  landcover_wood: ['fill-color', '#262c28'],
+  landuse_park: ['fill-color', '#262c28'],
+  water: ['fill-color', '#1a2630'],
+  waterway: ['line-color', '#1a2630'],
+  building: ['fill-color', '#2e3035'],
+  highway_minor: ['line-color', '#34373d'],
+  highway_major_inner: ['line-color', '#3c3f46'],
+  highway_major_subtle: ['line-color', '#3c3f46'],
+  highway_motorway_subtle: ['line-color', '#3c3f46'],
+};
+
+async function loadStyle(theme: Theme): Promise<string | StyleSpecification> {
   try {
-    const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(4000) });
+    const response = await fetch(STYLE_URL[theme], { signal: AbortSignal.timeout(4000) });
     if (!response.ok) throw new Error(String(response.status));
-    return (await response.json()) as StyleSpecification;
+    const style = (await response.json()) as StyleSpecification;
+    if (theme === 'dark') {
+      for (const layer of style.layers) {
+        const grey = DARK_GREYS[layer.id];
+        if (grey && 'paint' in layer) (layer.paint as Record<string, unknown>)[grey[0]] = grey[1];
+      }
+    }
+    return style;
   } catch {
     console.warn('Map tiles unavailable, using a plain background');
-    return OFFLINE_STYLE;
+    return offlineStyle(theme);
   }
 }
 
@@ -77,6 +132,7 @@ function headingArrow(): ImageData {
 }
 
 interface Props {
+  theme: Theme;
   routes: Route[];
   stops: Stop[];
   vehicles: Map<string, LiveVehicle>;
@@ -93,6 +149,7 @@ const STOP_HIT_PX = 10;
 
 export function LiveMap(props: Props) {
   const { routes, stops, vehicles, selectedId, selectedStopId, focusRequest } = props;
+  const ink = MAP_INK[props.theme]; // fixed for this map: App remounts it when the theme changes
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -116,7 +173,7 @@ export function LiveMap(props: Props) {
     let disposed = false;
     let map: MapLibreMap | undefined;
 
-    loadStyle().then((style) => {
+    loadStyle(props.theme).then((style) => {
       if (disposed || !container.current) return;
       try {
         map = new MapLibreMap({ container: container.current, style, center: POTSDAM, zoom: 12.6 });
@@ -152,7 +209,7 @@ export function LiveMap(props: Props) {
           source: 'routes',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': '#ffffff',
+            'line-color': ink.casing,
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 10],
           },
         });
@@ -204,14 +261,14 @@ export function LiveMap(props: Props) {
             'text-anchor': 'top',
             'text-optional': true,
           },
-          paint: { 'text-color': '#14213d', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+          paint: { 'text-color': ink.label, 'text-halo-color': ink.halo, 'text-halo-width': 1.5 },
         });
         m.addLayer({
           id: 'vehicle-selected',
           type: 'circle',
           source: 'vehicles',
           filter: ['==', ['get', 'selected'], true],
-          paint: { 'circle-radius': 21, 'circle-color': '#14213d', 'circle-opacity': 0.16 },
+          paint: { 'circle-radius': 21, 'circle-color': ink.shade, 'circle-opacity': 0.16 },
         });
         // Outer ring = crowding, inner disc = line colour, arrow = direction of travel
         m.addLayer({

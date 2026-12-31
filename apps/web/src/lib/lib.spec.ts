@@ -1,3 +1,4 @@
+import { parseThemeChoice, resolveTheme } from './theme';
 import { describe, expect, it } from 'vitest';
 import type { LiveVehicle, Route } from '../types';
 import {
@@ -112,5 +113,23 @@ describe('motion', () => {
     const far = { lat: 52.5, lon: 13.2 };
     const track = retarget(retarget(undefined, a, 0, 3000), far, 0, 3000);
     expect(track.durationMs).toBe(0);
+  });
+});
+
+describe('theme', () => {
+  it('follows the system setting on auto', () => {
+    expect(resolveTheme('auto', true)).toBe('dark');
+    expect(resolveTheme('auto', false)).toBe('light');
+  });
+
+  it('keeps a choice the user made', () => {
+    expect(resolveTheme('light', true)).toBe('light');
+    expect(resolveTheme('dark', false)).toBe('dark');
+  });
+
+  it('reads unknown or missing saved values as auto', () => {
+    expect(parseThemeChoice(null)).toBe('auto');
+    expect(parseThemeChoice('sepia')).toBe('auto');
+    expect(parseThemeChoice('dark')).toBe('dark');
   });
 });
