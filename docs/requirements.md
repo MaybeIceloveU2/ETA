@@ -14,16 +14,16 @@ them.
 
 ## Functional requirements
 
-| ID  | Requirement                                             | Use case | Status                                 |
-| --- | ------------------------------------------------------- | -------- | -------------------------------------- |
-| FR1 | Passengers can submit feedback about the service        | UC001    | planned (week 6)                       |
-| FR2 | Show ETA of vehicles for a selected stop                | UC002    | ✅ week 4                              |
-| FR3 | Show crowding level of each vehicle in real time        | UC003    | ✅ live (map + panel) + usual per hour |
-| FR4 | Show real-time vehicle locations on a map               | UC004    | ✅ week 2–3                            |
-| FR5 | Receive and process GPS + passenger count from vehicles | UC005    | ✅ week 2                              |
-| FR6 | Admin can add / edit / delete vehicles                  | UC006    | schema ✅ · API week 5                 |
-| FR7 | Admin can define and modify routes and schedules        | UC008    | GTFS import ✅ · UI week 5             |
-| FR8 | Admin can view and update the status of feedback        | UC007    | planned (week 6)                       |
+| ID  | Requirement                                             | Use case | Status                                            |
+| --- | ------------------------------------------------------- | -------- | ------------------------------------------------- |
+| FR1 | Passengers can submit feedback about the service        | UC001    | planned (week 6)                                  |
+| FR2 | Show ETA of vehicles for a selected stop                | UC002    | ✅ week 4                                         |
+| FR3 | Show crowding level of each vehicle in real time        | UC003    | ✅ live (map + panel) + usual per hour            |
+| FR4 | Show real-time vehicle locations on a map               | UC004    | ✅ week 2–3                                       |
+| FR5 | Receive and process GPS + passenger count from vehicles | UC005    | ✅ week 2                                         |
+| FR6 | Admin can add / edit / delete vehicles                  | UC006    | ✅ week 5 (delete only without history)           |
+| FR7 | Admin can define and modify routes and schedules        | UC008    | routes ✅ (GTFS import + admin) · schedules later |
+| FR8 | Admin can view and update the status of feedback        | UC007    | planned (week 6)                                  |
 
 ## Non-functional requirements
 
@@ -31,7 +31,7 @@ them.
 | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | NFR1.1 | Passenger map updates within **5 s** of the server receiving GPS data        | ✅ e2e test asserts < 5 s (≈10 ms locally); load test in week 7                      |
 | NFR1.2 | ETA computed and returned in **< 2 s**                                       | ✅ e2e test asserts < 2 s (≈3 ms locally with 8 vehicles)                            |
-| NFR2.1 | Only admins can manage fleet and routes (role-based access)                  | Auth guard tests                                                                     |
+| NFR2.1 | Only admins can manage fleet and routes (role-based access)                  | ✅ e2e: every admin endpoint answers 401 without a session, 403 for a passenger      |
 | NFR3.2 | Crowding and ETA use clear visual indicators (colour-coded)                  | ✅ crowding: colour + icons + words · ETA: At stop / Leaving / min, colour + word    |
 | NFR4.1 | Availability target during service hours                                     | Out of scope for a portfolio deployment — `/health` endpoint provided for monitoring |
 | —      | Check a stop's ETA within 3 clicks from the main screen                      | ✅ 1 click on the map, or search by name                                             |

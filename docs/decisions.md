@@ -96,3 +96,38 @@ turnaround 31–39 s mean, 64–82 s p90. The script fails if the means exceed 3
 **Trade-off:** one speed for every street and hour. Rush hour and traffic lights are invisible to
 it, and no real data has been measured yet. Segment history (phase 2 of the plan) is the next step
 once real traces exist.
+
+## ADR-011: Sessions in Redis behind an HttpOnly cookie
+
+**Decision:** logging in creates a random 32-byte token. The browser keeps it in a cookie that is
+`HttpOnly`, `SameSite=Strict`, `Path=/api` and `Secure` in production. Redis stores
+`session:<sha256(token)>` with the user id and role for 8 hours. POST and PATCH requests to
+`/api/auth` and `/api/admin` only accept `Content-Type: application/json`.
+
+**Why:**
+
+- Logout and taking an account away work at once: the server deletes the session. A JWT stays
+  valid until it expires unless a revocation list is added, which is a session store again.
+- Page scripts cannot read an `HttpOnly` cookie, so an injected script cannot steal the login, as
+  it could from `localStorage`.
+- `SameSite=Strict` plus JSON-only changes block cross-site request forgery: another site cannot
+  send the cookie, and a plain HTML form cannot send JSON.
+- Redis is already there for live positions; storing a hash means a leaked Redis dump holds no
+  usable tokens.
+
+**Trade-off:** one Redis read per admin request, and the admin must be on the same origin as the
+API. Logins are limited to 5 failures per account and address in 15 minutes, counted atomically
+before the password check; there is no account-wide cap yet, because a lockout there would let
+anyone lock the admin out.
+
+## ADR-012: Switch vehicles off instead of deleting them
+
+**Decision:** `DELETE /api/admin/vehicles/:id` only removes a vehicle that never reported. One with
+trips or GPS history gets 409, and the admin switches it off (`isActive: false`) instead.
+
+**Why:** that history is what ETA and crowding learn from. Cascading the delete would erase it;
+keeping the foreign keys lets Postgres refuse the delete in the same statement, so no check can be
+raced. Switching off also clears the telemetry fleet cache, so the tracker is refused from its
+next reading.
+
+**Trade-off:** switched-off vehicles stay in the table and in the admin list.
