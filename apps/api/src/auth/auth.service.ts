@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { users } from '../db/schema.js';
+import { countInWindow } from '../common/rate-limit.js';
 import { REDIS } from '../redis/redis.module.js';
 import {
   LOGIN_MAX_FAILURES,
@@ -37,19 +38,9 @@ export class AuthService {
 
   /** Checks the password and opens a session. Returns the token for the cookie. */
   async login({ email, password }: LoginInput, ip: string): Promise<string> {
-    // Count the attempt before checking the password, in one atomic step. Reading the count first
-    // would let many requests sent at once all pass before any of them is counted.
+    // Count the attempt before checking the password (see countInWindow for why)
     const failKey = loginFailureKey(email, addressBucket(ip));
-    const counted = await this.redis
-      .multi()
-      .incr(failKey)
-      .expire(failKey, LOGIN_WINDOW_S, 'NX')
-      .exec();
-    const [countError, attempts] = counted?.[0] ?? [
-      new Error('login limiter: no reply from Redis'),
-    ];
-    if (countError) throw countError; // never let the limiter fail open
-    if (Number(attempts) > LOGIN_MAX_FAILURES) {
+    if ((await countInWindow(this.redis, failKey, LOGIN_WINDOW_S)) > LOGIN_MAX_FAILURES) {
       throw new HttpException(
         'Too many failed logins. Try again in 15 minutes.',
         HttpStatus.TOO_MANY_REQUESTS,

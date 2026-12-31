@@ -180,12 +180,20 @@ export const users = pgTable('users', {
   createdAt: createdAt(),
 });
 
-export const feedback = pgTable('feedback', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
-  category: feedbackCategory('category').notNull(),
-  comment: text('comment').notNull(),
-  status: feedbackStatus('status').notNull().default('open'),
-  createdAt: createdAt(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    category: feedbackCategory('category').notNull(),
+    comment: text('comment').notNull(),
+    /** Optional: which line and stop the passenger means. Kept if the line or stop goes away. */
+    routeId: text('route_id').references(() => routes.id, { onDelete: 'set null' }),
+    stopId: text('stop_id').references(() => stops.id, { onDelete: 'set null' }),
+    status: feedbackStatus('status').notNull().default('open'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  // The admin list is newest first and pages by created_at
+  (t) => [index('feedback_created_idx').on(t.createdAt.desc())],
+);

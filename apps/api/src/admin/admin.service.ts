@@ -3,7 +3,8 @@ import { asc, eq } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../db/database.module.js';
 import { routes, vehicles } from '../db/schema.js';
 import { TelemetryService } from '../telemetry/telemetry.service.js';
-import { pgError, type RouteFields, UNIQUE_FIELDS, type VehicleFields } from './admin.logic.js';
+import { pgError } from '../common/fields.js';
+import { type RouteFields, UNIQUE_FIELDS, type VehicleFields } from './admin.logic.js';
 
 /** Everything an admin sees about a vehicle. The public list leaves out plate and tracker. */
 const ADMIN_VEHICLE = {
