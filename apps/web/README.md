@@ -37,6 +37,7 @@ The admin always calls the API on its own origin: the session cookie is `SameSit
 | `admin/session.ts`               | `/api/auth` calls and login error wording                       |
 | `admin/VehiclesScreen.tsx`       | Fleet list, add, edit, switch off and on, delete                |
 | `admin/RoutesScreen.tsx`         | Line names, colour, shown or hidden for passengers              |
+| `admin/FeedbackScreen.tsx`       | Passenger feedback: filter by status and line, change status    |
 | `admin/adminApi.ts`              | `/api/admin` calls, field names in the forms' words             |
 
 Crowding is shown three ways (ring colour, people icons, words) so it never relies on colour alone.

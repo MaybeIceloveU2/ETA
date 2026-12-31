@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppliedTheme, useThemeChoice } from '../lib/theme';
 import { adminRequester } from './adminApi';
+import { FeedbackScreen } from './FeedbackScreen';
 import { RoutesScreen } from './RoutesScreen';
 import {
   fetchSession,
@@ -123,8 +124,12 @@ function LoginForm({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
   );
 }
 
-type View = 'vehicles' | 'routes';
-const viewFromHash = (): View => (window.location.hash === '#routes' ? 'routes' : 'vehicles');
+const VIEWS = { vehicles: 'Vehicles', routes: 'Routes', feedback: 'Feedback' } as const;
+type View = keyof typeof VIEWS;
+const viewFromHash = (): View => {
+  const name = window.location.hash.slice(1);
+  return name in VIEWS ? (name as View) : 'vehicles';
+};
 
 function SignedIn({
   session,
@@ -199,7 +204,7 @@ function SignedIn({
         {error}
       </p>
       <nav className="admin__nav" aria-label="Admin screens">
-        {(['vehicles', 'routes'] as const).map((v) => (
+        {(Object.keys(VIEWS) as View[]).map((v) => (
           <button
             key={v}
             type="button"
@@ -207,18 +212,16 @@ function SignedIn({
             aria-current={view === v ? 'page' : undefined}
             onClick={() => show(v)}
           >
-            {v === 'vehicles' ? 'Vehicles' : 'Routes'}
+            {VIEWS[v]}
           </button>
         ))}
         <a className="admin__nav-map" href="/">
           Live map
         </a>
       </nav>
-      {view === 'vehicles' ? (
-        <VehiclesScreen request={request} />
-      ) : (
-        <RoutesScreen request={request} />
-      )}
+      {view === 'vehicles' && <VehiclesScreen request={request} />}
+      {view === 'routes' && <RoutesScreen request={request} />}
+      {view === 'feedback' && <FeedbackScreen request={request} />}
     </div>
   );
 }

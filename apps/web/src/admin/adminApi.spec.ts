@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  categoryWords,
+  feedbackPath,
+  feedbackTime,
   type AdminRoute,
   apiErrorMessages,
   inFormWords,
@@ -87,5 +90,22 @@ describe('routePayload', () => {
     const plain = { ...tram, color: null };
     expect(routeDraft(plain).color).toBe('#b8122d');
     expect(routePayload(routeDraft(plain), plain)).not.toHaveProperty('color');
+  });
+});
+
+describe('feedback helpers', () => {
+  it('builds the list path, leaving out empty filters', () => {
+    expect(feedbackPath({ status: '', routeId: '' })).toBe('feedback');
+    expect(feedbackPath({ status: 'open', routeId: 'r 96' }, 'abc')).toBe(
+      'feedback?status=open&routeId=r+96&before=abc',
+    );
+  });
+
+  it('names categories in the passenger form words', () => {
+    expect(categoryWords('bug')).toBe('Problem with this map');
+  });
+
+  it('shows the time in Potsdam, also across a date line', () => {
+    expect(feedbackTime('2026-12-31T23:30:00Z')).toBe('1 Jan 2027, 00:30');
   });
 });
