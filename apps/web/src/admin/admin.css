@@ -1,0 +1,466 @@
+/* Admin area. Uses the passenger app's tokens (styles.css), so light and dark match. */
+
+.admin {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1rem;
+}
+
+.admin__note {
+  color: var(--ink-soft);
+}
+
+.admin__card {
+  width: min(100%, 24rem);
+  display: grid;
+  gap: 1rem;
+  padding: 0 1.5rem 1.5rem;
+  background: var(--paper);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.admin__card > p {
+  margin: 0;
+}
+
+/* Navy strip like a station name board: the one bold element on the page */
+.admin__sign {
+  margin: 0 -1.5rem 0.25rem;
+  padding: 1rem 1.5rem 0.875rem;
+  background: #14213d;
+  color: #ffffff;
+  border-bottom: 4px solid var(--stop-yellow);
+}
+
+.admin__sign h1 {
+  margin: 0;
+  font-family: var(--font-sign);
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.admin__sign p {
+  margin: 0.125rem 0 0;
+  font-size: var(--step--1);
+  color: #c9d1e0;
+  overflow-wrap: anywhere;
+}
+
+.admin__field {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+
+.admin__field input {
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink-faint);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  min-height: 44px;
+}
+
+.admin__field input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--focus);
+}
+
+.admin__error {
+  margin: 0;
+  min-height: 1.45em; /* keeps the button still when a message appears */
+  color: var(--high);
+  font-weight: 700;
+}
+
+.admin__error:empty {
+  min-height: 0;
+  margin-top: -1rem; /* no gap for an empty message */
+}
+
+.admin__button {
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--focus);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:root[data-theme='dark'] .admin__button {
+  color: #14213d; /* the light focus blue needs dark text for contrast */
+}
+
+.admin__button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.admin__button--quiet {
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+:root[data-theme='dark'] .admin__button--quiet {
+  color: var(--ink);
+}
+
+.admin__back {
+  justify-self: center;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+/* ---------- signed in: fleet and route screens ---------- */
+
+.admin--wide {
+  place-items: start center;
+  padding-top: 1rem;
+}
+
+.admin__shell {
+  width: min(100%, 64rem);
+  display: grid;
+  gap: 1rem;
+}
+
+.admin__sign--bar {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+}
+
+.admin__sign--bar .admin__button--quiet {
+  background: transparent;
+  color: #ffffff;
+  border-color: rgb(255 255 255 / 0.45);
+  flex: none;
+}
+
+.admin__error--bar:empty {
+  display: none;
+}
+
+.admin__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: -1rem;
+  padding: 0.35rem;
+  background: var(--paper);
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.admin__nav-item {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: var(--font-sign);
+  font-size: var(--step-1);
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.admin__nav-item:hover {
+  background: var(--hover);
+}
+
+.admin__nav-item[aria-current='page'] {
+  background: var(--selected);
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--focus);
+}
+
+.admin__nav-map {
+  margin-left: auto;
+  padding: 0.5rem 0.75rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.admin__screen {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  background: var(--paper);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.admin__screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin__screen h2 {
+  margin: 0;
+  font-family: var(--font-sign);
+  font-size: var(--step-2);
+}
+
+.admin__notice {
+  margin: 0;
+  color: var(--at-stop);
+  font-weight: 700;
+}
+
+.admin__notice:empty,
+.admin__problems:empty {
+  display: none;
+}
+
+.admin__problems {
+  padding: 0.6rem 0.85rem;
+  border-left: 4px solid var(--high);
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.admin__problems p,
+.admin__problems ul {
+  margin: 0;
+}
+
+.admin__problems ul {
+  padding-left: 1.1rem;
+}
+
+.admin__table-wrap {
+  overflow-x: auto;
+  margin: 0 -1.25rem;
+  padding: 0 1.25rem;
+}
+
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin__table th,
+.admin__table td {
+  padding: 0.55rem 0.6rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+
+.admin__table thead th {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.admin__table tbody th {
+  font-family: var(--font-sign);
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.admin__table tr.is-off > :not(.admin__actions) {
+  color: var(--ink-soft); /* still passes contrast; the status word says it is off */
+}
+
+.admin__num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin__code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.admin__faint {
+  color: var(--ink-faint);
+}
+
+.admin__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.admin__status::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+}
+
+.admin__status--on {
+  color: var(--at-stop);
+}
+
+.admin__status--on::before {
+  background: var(--at-stop);
+}
+
+.admin__status--off {
+  color: var(--ink-soft);
+}
+
+.admin__status--off::before {
+  border: 2px solid var(--ink-faint);
+}
+
+.admin__actions {
+  text-align: right !important;
+}
+
+.admin__link {
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--focus);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin__link--danger {
+  color: var(--high);
+}
+
+.admin__hint {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  max-width: 70ch;
+}
+
+.admin__form {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  background: var(--raised);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.admin__form h3 {
+  margin: 0;
+  font-family: var(--font-sign);
+  font-size: var(--step-1);
+}
+
+.admin__form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.85rem;
+}
+
+.admin__field--wide {
+  grid-column: span 2;
+}
+
+.admin__colour {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin__field input[type='color'] {
+  width: 3.5rem;
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.admin__form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 560px) {
+  .admin--wide {
+    padding: 0;
+  }
+
+  .admin__sign--bar {
+    border-radius: 0;
+  }
+
+  .admin__nav,
+  .admin__screen {
+    border-radius: 0;
+  }
+
+  .admin__field--wide {
+    grid-column: auto;
+  }
+}
+
+/* Narrow screens: each table row becomes a small card, so the actions never scroll out of view */
+@media (max-width: 900px) {
+  .admin__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin__table-wrap {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .admin__table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0.35rem 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .admin__table tbody th,
+  .admin__table tbody td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    text-align: left !important;
+  }
+
+  .admin__table tbody th,
+  .admin__actions {
+    grid-column: 1 / -1;
+  }
+
+  .admin__table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+
+  .admin__actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: -0.6rem;
+  }
+}

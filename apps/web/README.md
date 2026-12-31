@@ -1,6 +1,7 @@
 # web
 
 Passenger map (UC004, UC003) and arrivals at a stop (UC002): React 19 + Vite + MapLibre GL JS 6.
+Admin area at `/admin/` (FR6, FR7): a second Vite page that does not load MapLibre.
 
 ```bash
 npm run dev:web          # from repo root → http://localhost:5173 (API must run on :3000)
@@ -9,10 +10,13 @@ npm run dev:web          # from repo root → http://localhost:5173 (API must ru
 In development Vite forwards `/api` and `/socket.io` to the API, so the browser only talks to one
 origin. Environment variables (optional):
 
-| Variable         | Default              |                                     |
-| ---------------- | -------------------- | ----------------------------------- |
-| `VITE_API_URL`   | same origin          | API base URL when it runs elsewhere |
-| `VITE_MAP_STYLE` | OpenFreeMap positron | Any MapLibre style URL              |
+| Variable       | Default     |                                     |
+| -------------- | ----------- | ----------------------------------- |
+| `VITE_API_URL` | same origin | API base URL when it runs elsewhere |
+
+The admin always calls the API on its own origin: the session cookie is `SameSite=Strict` and
+`Path=/api`, so in production serve the web app and `/api` behind one reverse proxy.
+| `VITE_MAP_STYLE` | OpenFreeMap positron | Any MapLibre style URL |
 
 | File                             | Responsibility                                                  |
 | -------------------------------- | --------------------------------------------------------------- |
@@ -27,5 +31,10 @@ origin. Environment variables (optional):
 | `lib/prefs.ts`                   | Panel width and hidden list, kept between visits                |
 | `lib/theme.ts`                   | Light / dark / auto / weather theme                             |
 | `lib/weather.ts`                 | Weather look: Open-Meteo, location rounded to ~1 km             |
+| `admin/AdminApp.tsx`             | Admin login, logged-in state, logout                            |
+| `admin/session.ts`               | `/api/auth` calls and login error wording                       |
+| `admin/VehiclesScreen.tsx`       | Fleet list, add, edit, switch off and on, delete                |
+| `admin/RoutesScreen.tsx`         | Line names, colour, shown or hidden for passengers              |
+| `admin/adminApi.ts`              | `/api/admin` calls, field names in the forms' words             |
 
 Crowding is shown three ways (ring colour, people icons, words) so it never relies on colour alone.

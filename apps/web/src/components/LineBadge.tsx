@@ -2,7 +2,11 @@ import { badgeTextColor, routeColor } from '../lib/format';
 import type { Route } from '../types';
 
 /** Line number in the route's colour, like on a departure board. Trams square, buses rounded. */
-export function LineBadge({ route }: { route: Route | undefined }) {
+export function LineBadge({
+  route,
+}: {
+  route: Pick<Route, 'type' | 'shortName' | 'color'> | undefined;
+}) {
   const background = routeColor(route);
   return (
     <span

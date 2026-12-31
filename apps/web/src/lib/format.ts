@@ -76,7 +76,7 @@ export function badgeTextColor(hex: string | null): string {
 
 export const FALLBACK_ROUTE_COLOR = { bus: '#5b6b85', tram: '#b8122d' } as const;
 
-export function routeColor(route: Route | undefined): string {
+export function routeColor(route: Pick<Route, 'color' | 'type'> | undefined): string {
   if (!route) return '#8a94a6';
   return route.color ?? FALLBACK_ROUTE_COLOR[route.type];
 }

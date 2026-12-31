@@ -6,6 +6,10 @@ the map without an account.
 **Done when:** every admin endpoint answers 401 without a session and 403 for a non-admin, the
 admin can manage vehicles and routes from `/admin/`, and e2e tests prove both.
 
+**Status: done.** Built in the order of section 7, plus three security fixes found in review:
+login attempts counted atomically and per IPv6 /64, and logout that only reports success once the
+server has ended the session (and keeps the cookie on failure, so a retry can end it).
+
 Baseline on 2026-12-31, branch `feat/crowding-history`: 103 unit tests (api 64, simulator 13,
 web 26) and 22 e2e tests pass.
 

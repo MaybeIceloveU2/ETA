@@ -7,9 +7,10 @@ stop, and how crowded it is.
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Status: week 4 of 8 done — live map, ETA, crowding history.** Simulated vehicles report GPS and passenger counts,
+> **Status: week 5 of 8 done — live map, ETA, crowding history, admin.** Simulated vehicles report GPS and passenger counts,
 > the API pushes them over WebSocket, and the map shows them moving in real time. Click a stop to
-> see when the next vehicles arrive. See the [roadmap](#roadmap).
+> see when the next vehicles arrive. Admins log in at `/admin/` to manage the fleet and the lines.
+> See the [roadmap](#roadmap).
 
 ![Live map: routes in line colours, stops as Haltestelle signs, vehicles with crowding rings and a list grouped by line](docs/images/live-map.png)
 
@@ -22,15 +23,15 @@ project. The original requirements and the changes I made to them are in
 
 ## Features
 
-|     | Feature                                           | Use case     | Status                |
-| --- | ------------------------------------------------- | ------------ | --------------------- |
-| 🗺️  | Live vehicle positions on a map                   | UC004        | ✅                    |
-| 📡  | Vehicle telemetry ingest (GPS + passenger count)  | UC005        | ✅                    |
-| ⏱️  | Estimated time of arrival per stop                | UC002        | ✅                    |
-| 👥  | Crowding indicator (seats / few seats / standing) | UC003        | ✅ live + history     |
-| 🚌  | Admin: manage fleet                               | UC006        | week 5                |
-| 🛤️  | Admin: manage routes & schedules (GTFS import)    | UC008        | ✅ import · UI week 5 |
-| 💬  | Passenger feedback + admin review                 | UC001, UC007 | week 6                |
+|     | Feature                                           | Use case     | Status                       |
+| --- | ------------------------------------------------- | ------------ | ---------------------------- |
+| 🗺️  | Live vehicle positions on a map                   | UC004        | ✅                           |
+| 📡  | Vehicle telemetry ingest (GPS + passenger count)  | UC005        | ✅                           |
+| ⏱️  | Estimated time of arrival per stop                | UC002        | ✅                           |
+| 👥  | Crowding indicator (seats / few seats / standing) | UC003        | ✅ live + history            |
+| 🚌  | Admin: manage fleet                               | UC006        | ✅                           |
+| 🛤️  | Admin: manage routes & schedules (GTFS import)    | UC008        | ✅ routes · timetables later |
+| 💬  | Passenger feedback + admin review                 | UC001, UC007 | week 6                       |
 
 ## Architecture
 
@@ -107,8 +108,11 @@ Then, in three terminals:
 ```bash
 npm run dev:api                    # API on http://localhost:3000
 npm run sim                        # simulated vehicles (real time)
-npm run dev:web                    # map on http://localhost:5173
+npm run dev:web                    # map on http://localhost:5173, admin on /admin/
 ```
+
+Log in to the admin with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env` (the seed created that
+account).
 
 Or run the backend in containers (migrations run on startup; add `--profile demo` to also start
 the simulator):
@@ -149,10 +153,22 @@ for the full feed, and it can be re-run safely.
 | `GET /api/stops/nearest?lat=&lon=&limit=`       | Closest stops with distance in metres (PostGIS KNN)                        |
 | `GET /api/stops/:id/arrivals?limit=`            | Next vehicles at a stop with ETA in seconds (limit 1–20, default 5)        |
 | `GET /api/routes/:id/crowding?direction=&days=` | Usual occupancy per hour (Berlin time) over the last 1–90 days, default 28 |
-| `GET /api/vehicles`                             | Fleet list                                                                 |
+| `GET /api/vehicles`                             | Fleet list (no plates or tracker ids)                                      |
 | `GET /api/vehicles/live`                        | Every vehicle on the road right now                                        |
 | `POST /api/telemetry`                           | One GPS + passenger-count reading. Needs the `x-device-key` header         |
-| WebSocket `/live`                               | `vehicles:snapshot` on connect, then `vehicle:update` per reading          |
+| `POST /api/auth/login` `{ email, password }`    | 204 and a session cookie; 401 wrong email or password; 429 after 5 tries   |
+| `POST /api/auth/logout`                         | Ends the session on the server                                             |
+| `GET /api/auth/me`                              | Who is logged in, or 401                                                   |
+| `GET /api/admin/vehicles`                       | Admin: whole fleet with plate, tracker id, current load                    |
+| `POST /api/admin/vehicles`                      | Admin: add a vehicle; 409 names a duplicate field                          |
+| `PATCH /api/admin/vehicles/:id`                 | Admin: change any field; `isActive: false` switches it off at once         |
+| `DELETE /api/admin/vehicles/:id`                | Admin: only a vehicle that never reported; otherwise 409                   |
+| `GET /api/admin/routes`                         | Admin: every route, also hidden ones                                       |
+| `PATCH /api/admin/routes/:id`                   | Admin: `shortName`, `longName`, `color`, `isActive`                        |
+
+Every `/api/admin` endpoint answers 401 without a session and 403 for a non-admin account. POST and
+PATCH must send JSON (415 otherwise).
+| WebSocket `/live` | `vehicles:snapshot` on connect, then `vehicle:update` per reading |
 
 ## Scripts
 
@@ -174,8 +190,9 @@ for the full feed, and it can be re-run safely.
 
 ```
 apps/
-  api/          NestJS API: src/db, src/network, src/telemetry, src/eta, src/gtfs, test/ (e2e), drizzle/
-  web/          Passenger map (React + MapLibre); admin panel comes in week 5
+  api/          NestJS API: src/db, src/network, src/telemetry, src/eta, src/gtfs, src/auth,
+                src/admin, test/ (e2e), drizzle/
+  web/          Passenger map (React + MapLibre) and the admin at /admin/ (src/admin)
   simulator/    Virtual vehicles: driving model, passengers, telemetry client
 data/
   gtfs-sample/  Small demo feed for Potsdam
@@ -207,12 +224,38 @@ Known limits:
 - In the full VBB feed each platform can be its own stop, so one station shows only one direction.
 - A line that crosses itself can place a vehicle on the wrong branch.
 
+## Admin and login
+
+The admin is a second page of the web app (`/admin/`), so passengers never download it and it
+never loads the map. Logging in creates a random session token: the browser keeps it in an
+`HttpOnly`, `SameSite=Strict` cookie, and Redis keeps only its hash, for 8 hours. Logging out
+deletes it in Redis, so a copied cookie stops working at once. Why sessions and not JWT is in
+[ADR-011](docs/decisions.md#adr-011-sessions-in-redis-behind-an-httponly-cookie).
+
+- Wrong password and unknown email get the same answer and take the same time.
+- 5 failed logins per account and address (IPv6: per /64) in 15 minutes answer 429.
+- Vehicles with history are switched off, not deleted
+  ([ADR-012](docs/decisions.md#adr-012-switch-vehicles-off-instead-of-deleting-them)). A
+  switched-off vehicle is refused from its next reading.
+
+Known limits:
+
+- The admin and `/api` must be on one origin (the Vite proxy in dev, one reverse proxy in
+  production), and production needs HTTPS: the cookie is `Secure` when `NODE_ENV=production`.
+- There is no cap per account across many addresses yet; add a slowdown before the admin faces the
+  internet.
+- Running `npm run gtfs:import` again puts back the feed's line names and colours. Hidden lines
+  stay hidden.
+- A switched-off vehicle stays on the live map until its last position is 2 minutes old.
+- A hidden line can still appear on a stop's arrival board while a vehicle reports on it.
+- Timetables are not stored yet, so FR7's "schedules" part is open.
+
 ## Roadmap
 
 - [x] **Week 1** — monorepo, Docker, schema, GTFS import, seed, CI
 - [x] **Week 2–3** — simulator → telemetry ingest → live map over WebSocket
 - [x] **Week 4** — ETA + crowding history
-- [ ] **Week 5** — auth (role-based) + admin fleet/route management
+- [x] **Week 5** — auth (role-based) + admin fleet/route management
 - [ ] **Week 6** — feedback flow
 - [ ] **Week 7** — integration tests, load test for the 5-second update target
 - [ ] **Week 8** — deploy, demo GIF, write-up
@@ -222,6 +265,7 @@ Known limits:
 - [Requirements & changes from the original SRS](docs/requirements.md)
 - [Data model](docs/data-model.md)
 - [Architecture decisions](docs/decisions.md)
+- Plans: [week 4 (ETA)](docs/eta-week4-plan.md), [week 5 (admin)](docs/week5-plan.md)
 
 ## License
 
