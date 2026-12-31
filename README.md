@@ -3,7 +3,7 @@
 Live bus & tram tracking for Potsdam: see where every vehicle is right now, when it will reach your
 stop, and how crowded it is.
 
-[![CI](https://github.com/MaybeIceloveU2/realtime-transit-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/MaybeIceloveU2/realtime-transit-tracker/actions/workflows/ci.yml)
+[![CI](https://github.com/MaybeIceloveU2/ETA/actions/workflows/ci.yml/badge.svg)](https://github.com/MaybeIceloveU2/ETA/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -91,7 +91,7 @@ sequenceDiagram
 **Requirements:** Node.js 20+ and Docker Desktop.
 
 ```bash
-git clone https://github.com/MaybeIceloveU2/realtime-transit-tracker.git
+git clone https://github.com/MaybeIceloveU2/ETA.git realtime-transit-tracker
 cd realtime-transit-tracker
 npm install
 
