@@ -12,6 +12,7 @@ erDiagram
     drivers  |o--o{ trips : "drives"
     vehicles ||--o{ gps_logs : "reports"
     trips    |o--o{ gps_logs : "during"
+    routes   |o--o{ gps_logs : "reported on"
     users    |o--o{ feedback : "writes"
 
     routes {
@@ -55,6 +56,8 @@ erDiagram
     }
     gps_logs {
         bigserial id PK
+        text route_id FK "as reported"
+        smallint direction "0 out, 1 in"
         timestamptz recorded_at
         double lat
         double lon
@@ -86,5 +89,9 @@ erDiagram
    were missing from the diagram.
 4. **`stops.location` is a generated column.** It is computed from `lat`/`lon` by PostgreSQL, so the
    two can never disagree, and it has a GiST index for "nearest stop" queries.
-5. **Schedules (UC008) are not modelled yet.** Planned timetables (GTFS `stop_times`) will be added
+5. **`gps_logs` stores the reported route and direction.** `trip_id` is not filled yet, so without
+   these two columns the history could not tell which line a reading belongs to. They are what
+   travel times per route and direction (ETA, UC002) can later be learned from. Rows written
+   before migration `0002` have them empty.
+6. **Schedules (UC008) are not modelled yet.** Planned timetables (GTFS `stop_times`) will be added
    in week 5 together with the admin route editor.

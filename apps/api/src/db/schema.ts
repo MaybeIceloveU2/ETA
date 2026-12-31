@@ -155,13 +155,19 @@ export const gpsLogs = pgTable(
       .notNull()
       .references(() => vehicles.id),
     tripId: uuid('trip_id').references(() => trips.id),
+    /** As reported by the device. Lets travel times be learned per route and direction (ETA). */
+    routeId: text('route_id').references(() => routes.id),
+    direction: smallint('direction'),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
     lat: doublePrecision('lat').notNull(),
     lon: doublePrecision('lon').notNull(),
     speedKmh: real('speed_kmh'),
     passengerCount: integer('passenger_count'),
   },
-  (t) => [index('gps_logs_vehicle_time_idx').on(t.vehicleId, t.recordedAt.desc())],
+  (t) => [
+    index('gps_logs_vehicle_time_idx').on(t.vehicleId, t.recordedAt.desc()),
+    index('gps_logs_route_direction_time_idx').on(t.routeId, t.direction, t.recordedAt),
+  ],
 );
 
 // ---------- users & feedback ----------

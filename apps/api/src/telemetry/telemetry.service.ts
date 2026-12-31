@@ -83,6 +83,8 @@ export class TelemetryService {
     // History first: even a late, out-of-order reading is a valid data point for analysis
     await this.db.insert(gpsLogs).values({
       vehicleId: device.vehicleId,
+      routeId: input.routeId,
+      direction: input.direction,
       recordedAt,
       lat: input.lat,
       lon: input.lon,
