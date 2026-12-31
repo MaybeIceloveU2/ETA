@@ -17,7 +17,7 @@ them.
 | ID  | Requirement                                             | Use case | Status                                 |
 | --- | ------------------------------------------------------- | -------- | -------------------------------------- |
 | FR1 | Passengers can submit feedback about the service        | UC001    | planned (week 6)                       |
-| FR2 | Show ETA of vehicles for a selected stop                | UC002    | planned (week 4)                       |
+| FR2 | Show ETA of vehicles for a selected stop                | UC002    | ✅ week 4                              |
 | FR3 | Show crowding level of each vehicle in real time        | UC003    | live ✅ (map + panel) · history week 4 |
 | FR4 | Show real-time vehicle locations on a map               | UC004    | ✅ week 2–3                            |
 | FR5 | Receive and process GPS + passenger count from vehicles | UC005    | ✅ week 2                              |
@@ -30,11 +30,11 @@ them.
 | ID     | Requirement                                                                  | How it will be verified                                                              |
 | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | NFR1.1 | Passenger map updates within **5 s** of the server receiving GPS data        | ✅ e2e test asserts < 5 s (≈10 ms locally); load test in week 7                      |
-| NFR1.2 | ETA computed and returned in **< 2 s**                                       | API timing test                                                                      |
+| NFR1.2 | ETA computed and returned in **< 2 s**                                       | ✅ e2e test asserts < 2 s (≈3 ms locally with 8 vehicles)                            |
 | NFR2.1 | Only admins can manage fleet and routes (role-based access)                  | Auth guard tests                                                                     |
-| NFR3.2 | Crowding and ETA use clear visual indicators (colour-coded)                  | ✅ crowding uses colour + people icons + words                                       |
+| NFR3.2 | Crowding and ETA use clear visual indicators (colour-coded)                  | ✅ crowding: colour + icons + words · ETA: At stop / Leaving / min, colour + word    |
 | NFR4.1 | Availability target during service hours                                     | Out of scope for a portfolio deployment — `/health` endpoint provided for monitoring |
-| —      | Check a stop's ETA within 3 clicks from the main screen                      | UI review                                                                            |
+| —      | Check a stop's ETA within 3 clicks from the main screen                      | ✅ 1 click on the map, or search by name                                             |
 | —      | Modular design (4 modules: ingest, ETA, passenger display, route management) | NestJS module boundaries                                                             |
 
 ## Changes from the original documents
