@@ -1,6 +1,16 @@
+import { parseThemeChoice, resolveTheme } from './theme';
+import { weatherLook } from './weather';
 import { describe, expect, it } from 'vitest';
 import type { LiveVehicle, Route } from '../types';
-import { badgeTextColor, destination, isSignalLost, movement, secondsAgo } from './format';
+import {
+  arrivalText,
+  badgeTextColor,
+  destination,
+  isSignalLost,
+  movement,
+  secondsAgo,
+  secondsLeft,
+} from './format';
 import { isSettled, positionAt, retarget } from './motion';
 
 const route: Route = {
@@ -55,6 +65,21 @@ describe('format', () => {
     expect(secondsAgo('2026-11-12T10:00:00.000Z', t0 + 180_000)).toBe('3 min ago');
   });
 
+  it('words arrival times like a departure board', () => {
+    expect(arrivalText('at_stop', 0)).toBe('At stop');
+    expect(arrivalText('leaving', 0)).toBe('Leaving');
+    expect(arrivalText('approaching', 44)).toBe('Now');
+    expect(arrivalText('approaching', 45)).toBe('1 min');
+    expect(arrivalText('approaching', 138)).toBe('2 min');
+    expect(arrivalText('after_turnaround', 20)).toBe('about 1 min');
+    expect(arrivalText('after_turnaround', 700)).toBe('about 12 min');
+  });
+
+  it('counts down from when the answer arrived, never below zero', () => {
+    expect(secondsLeft(138, t0, t0 + 10_000)).toBe(128);
+    expect(secondsLeft(5, t0, t0 + 10_000)).toBe(0);
+  });
+
   it('picks a readable text colour for line badges', () => {
     expect(badgeTextColor('#e2001a')).toBe('#ffffff');
     expect(badgeTextColor('#ffd100')).toBe('#14213d');
@@ -89,5 +114,45 @@ describe('motion', () => {
     const far = { lat: 52.5, lon: 13.2 };
     const track = retarget(retarget(undefined, a, 0, 3000), far, 0, 3000);
     expect(track.durationMs).toBe(0);
+  });
+});
+
+describe('theme', () => {
+  it('follows the system setting on auto', () => {
+    expect(resolveTheme('auto', true)).toBe('dark');
+    expect(resolveTheme('auto', false)).toBe('light');
+  });
+
+  it('keeps a choice the user made', () => {
+    expect(resolveTheme('light', true)).toBe('light');
+    expect(resolveTheme('dark', false)).toBe('dark');
+  });
+
+  it('reads unknown or missing saved values as auto', () => {
+    expect(parseThemeChoice(null)).toBe('auto');
+    expect(parseThemeChoice('sepia')).toBe('auto');
+    expect(parseThemeChoice('dark')).toBe('dark');
+    expect(parseThemeChoice('weather')).toBe('weather');
+  });
+
+  it('uses the weather theme only in weather mode, once it is known', () => {
+    expect(resolveTheme('weather', false, 'dark')).toBe('dark');
+    expect(resolveTheme('weather', true, undefined)).toBe('dark');
+    expect(resolveTheme('auto', false, 'dark')).toBe('light');
+  });
+});
+
+describe('weatherLook', () => {
+  it.each([
+    [0, true, 'light', 'none', 'Clear'],
+    [0, false, 'dark', 'none', 'Clear, night'],
+    [3, true, 'light', 'fog', 'Cloudy'],
+    [45, true, 'light', 'fog', 'Fog'],
+    [73, true, 'light', 'snow', 'Snow'],
+    [86, false, 'dark', 'snow', 'Snow, night'],
+    [80, false, 'dark', 'none', 'Rain, night'],
+    [2, true, 'light', 'none', 'Partly cloudy'],
+  ] as const)('code %i, day %s: %s theme, %s', (code, isDay, theme, effect, label) => {
+    expect(weatherLook(code, isDay)).toEqual({ theme, effect, label });
   });
 });

@@ -3,13 +3,13 @@
 Live bus & tram tracking for Potsdam: see where every vehicle is right now, when it will reach your
 stop, and how crowded it is.
 
-[![CI](https://github.com/MaybeIceloveU2/realtime-transit-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/MaybeIceloveU2/realtime-transit-tracker/actions/workflows/ci.yml)
+[![CI](https://github.com/MaybeIceloveU2/ETA/actions/workflows/ci.yml/badge.svg)](https://github.com/MaybeIceloveU2/ETA/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Status: week 2–3 of 8 — live map.** Simulated vehicles report GPS and passenger counts,
-> the API pushes them over WebSocket, and the map shows them moving in real time.
-> ETA comes next. See the [roadmap](#roadmap).
+> **Status: week 4 of 8 — live map + ETA.** Simulated vehicles report GPS and passenger counts,
+> the API pushes them over WebSocket, and the map shows them moving in real time. Click a stop to
+> see when the next vehicles arrive. See the [roadmap](#roadmap).
 
 ![Live map: routes in line colours, stops as Haltestelle signs, vehicles with crowding rings and a list grouped by line](docs/images/live-map.png)
 
@@ -26,7 +26,7 @@ project. The original requirements and the changes I made to them are in
 | --- | ------------------------------------------------- | ------------ | ------------------------ |
 | 🗺️  | Live vehicle positions on a map                   | UC004        | ✅                       |
 | 📡  | Vehicle telemetry ingest (GPS + passenger count)  | UC005        | ✅                       |
-| ⏱️  | Estimated time of arrival per stop                | UC002        | week 4                   |
+| ⏱️  | Estimated time of arrival per stop                | UC002        | ✅                       |
 | 👥  | Crowding indicator (seats / few seats / standing) | UC003        | ✅ live · history week 4 |
 | 🚌  | Admin: manage fleet                               | UC006        | week 5                   |
 | 🛤️  | Admin: manage routes & schedules (GTFS import)    | UC008        | ✅ import · UI week 5    |
@@ -91,7 +91,7 @@ sequenceDiagram
 **Requirements:** Node.js 20+ and Docker Desktop.
 
 ```bash
-git clone https://github.com/MaybeIceloveU2/realtime-transit-tracker.git
+git clone https://github.com/MaybeIceloveU2/ETA.git realtime-transit-tracker
 cd realtime-transit-tracker
 npm install
 
@@ -106,7 +106,7 @@ Then, in three terminals:
 
 ```bash
 npm run dev:api                    # API on http://localhost:3000
-npm run sim -- --speed 3           # simulated vehicles (3× speed)
+npm run sim                        # simulated vehicles (real time)
 npm run dev:web                    # map on http://localhost:5173
 ```
 
@@ -116,6 +116,10 @@ the simulator):
 ```bash
 docker compose --profile demo up --build
 ```
+
+Keep the simulator at real time when you look at arrival times. `--speed 3` moves vehicles three
+times faster while their timestamps stay in real time, so they arrive in a third of the predicted
+time.
 
 `GET /health` should return:
 
@@ -136,17 +140,18 @@ for the full feed, and it can be re-run safely.
 
 ## API
 
-| Method & path                             | What it returns                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------ |
-| `GET /health`                             | Status of the API, database, PostGIS and Redis                     |
-| `GET /api/routes`                         | Active routes with GeoJSON geometry                                |
-| `GET /api/routes/:id`                     | One route with its ordered stops per direction                     |
-| `GET /api/stops`                          | Every stop on an active route                                      |
-| `GET /api/stops/nearest?lat=&lon=&limit=` | Closest stops with distance in metres (PostGIS KNN)                |
-| `GET /api/vehicles`                       | Fleet list                                                         |
-| `GET /api/vehicles/live`                  | Every vehicle on the road right now                                |
-| `POST /api/telemetry`                     | One GPS + passenger-count reading. Needs the `x-device-key` header |
-| WebSocket `/live`                         | `vehicles:snapshot` on connect, then `vehicle:update` per reading  |
+| Method & path                             | What it returns                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `GET /health`                             | Status of the API, database, PostGIS and Redis                      |
+| `GET /api/routes`                         | Active routes with GeoJSON geometry                                 |
+| `GET /api/routes/:id`                     | One route with its ordered stops per direction                      |
+| `GET /api/stops`                          | Every stop on an active route                                       |
+| `GET /api/stops/nearest?lat=&lon=&limit=` | Closest stops with distance in metres (PostGIS KNN)                 |
+| `GET /api/stops/:id/arrivals?limit=`      | Next vehicles at a stop with ETA in seconds (limit 1–20, default 5) |
+| `GET /api/vehicles`                       | Fleet list                                                          |
+| `GET /api/vehicles/live`                  | Every vehicle on the road right now                                 |
+| `POST /api/telemetry`                     | One GPS + passenger-count reading. Needs the `x-device-key` header  |
+| WebSocket `/live`                         | `vehicles:snapshot` on connect, then `vehicle:update` per reading   |
 
 ## Scripts
 
@@ -161,13 +166,14 @@ for the full feed, and it can be re-run safely.
 | `npm run db:seed`                 | Demo fleet + admin user           |
 | `npm test`                        | Unit tests of every app           |
 | `npm run test:e2e -w apps/api`    | End-to-end tests (needs DB+Redis) |
+| `npm run eval:eta`                | Measure ETA accuracy (simulated)  |
 | `npm run lint` / `npm run format` | ESLint / Prettier                 |
 
 ## Project structure
 
 ```
 apps/
-  api/          NestJS API: src/db, src/network, src/telemetry, src/gtfs, test/ (e2e), drizzle/
+  api/          NestJS API: src/db, src/network, src/telemetry, src/eta, src/gtfs, test/ (e2e), drizzle/
   web/          Passenger map (React + MapLibre); admin panel comes in week 5
   simulator/    Virtual vehicles: driving model, passengers, telemetry client
 data/
@@ -175,11 +181,36 @@ data/
 docs/           Requirements, data model, decisions
 ```
 
+## How arrival times are estimated
+
+Each vehicle's position is placed on its route line (PostGIS, in metres, UTM 33N). Remaining
+distance to the stop divided by an average speed of 25 km/h, stops included, gives the ETA. If
+the vehicle is going the other way, the time to the end of the line plus a 68 s layover is added,
+and the app shows "about … min". Within 30 m of the stop it says **At stop**, or **Leaving** once
+the vehicle has moved past the stop.
+
+Measured with `npm run eval:eta` (8 simulated vehicles, 4 h, 8 m GPS noise, three seeds):
+
+| Vehicle                     | Mean error | 90th percentile |
+| --------------------------- | ---------- | --------------- |
+| Already heading to the stop | 15–17 s    | 31–38 s         |
+| Coming after a turnaround   | 31–39 s    | 64–82 s         |
+
+The simulator has no traffic, so real streets will be less accurate. Why this method and not
+another is in [ADR-010](docs/decisions.md#adr-010-eta-from-distance-and-one-average-speed).
+
+Known limits:
+
+- Inbound trips reuse the outbound line, so a route whose directions take different streets is
+  located on the wrong one.
+- In the full VBB feed each platform can be its own stop, so one station shows only one direction.
+- A line that crosses itself can place a vehicle on the wrong branch.
+
 ## Roadmap
 
 - [x] **Week 1** — monorepo, Docker, schema, GTFS import, seed, CI
 - [x] **Week 2–3** — simulator → telemetry ingest → live map over WebSocket
-- [ ] **Week 4** — ETA + crowding
+- [ ] **Week 4** — ETA ✅ · crowding history
 - [ ] **Week 5** — auth (role-based) + admin fleet/route management
 - [ ] **Week 6** — feedback flow
 - [ ] **Week 7** — integration tests, load test for the 5-second update target

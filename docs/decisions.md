@@ -62,3 +62,37 @@ credential (or mTLS) and rotate them.
 fallback if tiles cannot load.
 **Why:** open source, no API key or billing account, and vector tiles keep the base map quiet so
 line colours and crowding stand out. The fallback keeps the app usable on blocked networks.
+
+## ADR-010: ETA from distance and one average speed
+
+**Decision:** ETA = remaining distance along the route / 25 km/h (average speed including stops),
+minus the age of the reading. A vehicle going the other way gets time to the end of the line plus
+a 68 s layover, shown as approximate. Within 30 m of the stop it shows At stop, or Leaving once it
+has passed the stop.
+
+**Why:** three methods were compared on the simulator (8 vehicles, 4 h, 8 m GPS noise, three
+seeds, arrivals within 30 min):
+
+| Method                                                      | Mean error | 90th percentile |
+| ----------------------------------------------------------- | ---------- | --------------- |
+| Remaining distance / current speed                          | 225–230 s  | 782–787 s       |
+| Remaining distance / one calibrated average speed per route | 17–21 s    | 36–44 s         |
+| Median time per segment + stop time, from history           | 13–19 s    | 32–43 s         |
+
+Current speed fails because a vehicle waiting at a stop reports 0 km/h. History gains only 2–4 s,
+because the simulator has no traffic, so it is not worth the extra tables yet. `gps_logs` now
+stores route and direction, so the history needed to try it on real data is being collected.
+
+Positions are measured in metres after transforming to EPSG:25833 (UTM 33N). Measured in degrees,
+a stop on the sample feed was 210 m out of place.
+
+The 30 m stop area came from the evaluation: 0.3 % of predictions said "Now" for a vehicle that had
+just left. With the area, the mean error for approaching vehicles fell from 21 s to 17 s and the
+outliers over 2 min fell from 233 to 2 of 73,834.
+
+**Result (`npm run eval:eta`, seeds 1–3):** approaching 15–17 s mean, 31–38 s p90; after a
+turnaround 31–39 s mean, 64–82 s p90. The script fails if the means exceed 30 s and 60 s.
+
+**Trade-off:** one speed for every street and hour. Rush hour and traffic lights are invisible to
+it, and no real data has been measured yet. Segment history (phase 2 of the plan) is the next step
+once real traces exist.

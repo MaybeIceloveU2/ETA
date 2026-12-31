@@ -13,22 +13,55 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { isSignalLost, routeColor } from '../lib/format';
 import { isSettled, positionAt, retarget, type Track } from '../lib/motion';
+import type { Theme } from '../lib/theme';
 import type { CrowdingLevel, LiveVehicle, Route, Stop } from '../types';
 
 // MapLibre 6 with a bundler: tell it where Vite put the worker file
 setWorkerUrl(workerUrl);
 
-/** Free vector tiles, no API key. Override with VITE_MAP_STYLE. */
-const STYLE_URL = import.meta.env.VITE_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/positron';
+/** Free vector tiles, no API key. VITE_MAP_STYLE overrides both themes. */
+const STYLE_URL: Record<Theme, string> = {
+  light: import.meta.env.VITE_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/positron',
+  dark: import.meta.env.VITE_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/dark',
+};
+
+/** Map colours that sit on the base map, so they change with the theme. */
+const MAP_INK: Record<
+  Theme,
+  { ground: string; casing: string; label: string; halo: string; shade: string }
+> = {
+  light: {
+    ground: '#e9edf2',
+    casing: '#ffffff',
+    label: '#14213d',
+    halo: '#ffffff',
+    shade: '#14213d',
+  },
+  dark: {
+    ground: '#1c1d20',
+    casing: '#2b2d31',
+    label: '#f1f2f4',
+    halo: '#1c1d20',
+    shade: '#ffffff',
+  },
+};
 const POTSDAM: [number, number] = [13.058, 52.4];
 
 /** Used when the tile server cannot be reached: routes and vehicles still work on a plain background. */
-const OFFLINE_STYLE: StyleSpecification = {
-  version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e9edf2' } }],
-};
+function offlineStyle(theme: Theme): StyleSpecification {
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {},
+    layers: [
+      {
+        id: 'background',
+        type: 'background',
+        paint: { 'background-color': MAP_INK[theme].ground },
+      },
+    ],
+  };
+}
 
 const CROWDING_COLOR: Record<CrowdingLevel, string> = {
   low: '#2e9e5b',
@@ -39,20 +72,45 @@ const CROWDING_COLOR: Record<CrowdingLevel, string> = {
 
 /** Space the panel covers: on the left on wide screens, at the bottom on phones (see styles.css). */
 function panelPadding() {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 };
+  const rect = document.querySelector('.panel')?.getBoundingClientRect();
+  if (!rect) return none;
   const phone = window.matchMedia('(max-width: 720px)').matches;
   return phone
-    ? { top: 0, right: 0, left: 0, bottom: Math.round(window.innerHeight * 0.42) }
-    : { top: 0, right: 0, bottom: 0, left: 23 * 16 + 12 };
+    ? { ...none, bottom: Math.max(0, Math.round(window.innerHeight - rect.top)) }
+    : { ...none, left: Math.round(rect.right) };
 }
 
-async function loadStyle(): Promise<string | StyleSpecification> {
+/** OpenFreeMap "dark" is near-black; lift it to the greys of the panel. Unknown layer ids are skipped. */
+const DARK_GREYS: Record<string, [property: string, colour: string]> = {
+  background: ['background-color', '#232529'],
+  landuse_residential: ['fill-color', '#272a2e'],
+  landcover_wood: ['fill-color', '#262c28'],
+  landuse_park: ['fill-color', '#262c28'],
+  water: ['fill-color', '#1a2630'],
+  waterway: ['line-color', '#1a2630'],
+  building: ['fill-color', '#2e3035'],
+  highway_minor: ['line-color', '#34373d'],
+  highway_major_inner: ['line-color', '#3c3f46'],
+  highway_major_subtle: ['line-color', '#3c3f46'],
+  highway_motorway_subtle: ['line-color', '#3c3f46'],
+};
+
+async function loadStyle(theme: Theme): Promise<string | StyleSpecification> {
   try {
-    const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(4000) });
+    const response = await fetch(STYLE_URL[theme], { signal: AbortSignal.timeout(4000) });
     if (!response.ok) throw new Error(String(response.status));
-    return (await response.json()) as StyleSpecification;
+    const style = (await response.json()) as StyleSpecification;
+    if (theme === 'dark') {
+      for (const layer of style.layers) {
+        const grey = DARK_GREYS[layer.id];
+        if (grey && 'paint' in layer) (layer.paint as Record<string, unknown>)[grey[0]] = grey[1];
+      }
+    }
+    return style;
   } catch {
     console.warn('Map tiles unavailable, using a plain background');
-    return OFFLINE_STYLE;
+    return offlineStyle(theme);
   }
 }
 
@@ -74,16 +132,24 @@ function headingArrow(): ImageData {
 }
 
 interface Props {
+  theme: Theme;
   routes: Route[];
   stops: Stop[];
   vehicles: Map<string, LiveVehicle>;
   selectedId: string | null;
+  selectedStopId: string | null;
   /** Incremented when the list asks the map to fly to the selected vehicle */
   focusRequest: number;
   onSelect: (vehicleId: string | null) => void;
+  onSelectStop: (stopId: string | null) => void;
 }
 
-export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onSelect }: Props) {
+/** Stop circles are only 2.5 px wide when zoomed out, so a click counts within this many pixels. */
+const STOP_HIT_PX = 10;
+
+export function LiveMap(props: Props) {
+  const { routes, stops, vehicles, selectedId, selectedStopId, focusRequest } = props;
+  const ink = MAP_INK[props.theme]; // fixed for this map: App remounts it when the theme changes
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -92,8 +158,10 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
   const tracks = useRef(new Map<string, Track>());
   const latest = useRef(vehicles);
   const frame = useRef(0);
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  const onSelectRef = useRef(props.onSelect);
+  onSelectRef.current = props.onSelect;
+  const onSelectStopRef = useRef(props.onSelectStop);
+  onSelectStopRef.current = props.onSelectStop;
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
 
@@ -105,7 +173,7 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
     let disposed = false;
     let map: MapLibreMap | undefined;
 
-    loadStyle().then((style) => {
+    loadStyle(props.theme).then((style) => {
       if (disposed || !container.current) return;
       try {
         map = new MapLibreMap({ container: container.current, style, center: POTSDAM, zoom: 12.6 });
@@ -123,6 +191,9 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
       const applyPadding = () => map!.setPadding(panelPadding());
       applyPadding();
       map.on('resize', applyPadding);
+      // The panel can be resized, hidden or (on phones) expanded
+      const panel = document.querySelector('.panel');
+      if (panel) new ResizeObserver(applyPadding).observe(panel);
 
       map.on('load', () => {
         const m = map!;
@@ -138,7 +209,7 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
           source: 'routes',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': '#ffffff',
+            'line-color': ink.casing,
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 10],
           },
         });
@@ -150,6 +221,19 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
           paint: {
             'line-color': ['get', 'color'],
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 6],
+          },
+        });
+        m.addLayer({
+          id: 'stop-selected',
+          type: 'circle',
+          source: 'stops',
+          filter: ['==', ['get', 'id'], ''],
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 9, 16, 15],
+            'circle-color': '#00843d',
+            'circle-opacity': 0.22,
+            'circle-stroke-color': '#00843d',
+            'circle-stroke-width': 2,
           },
         });
         // Stops look like German "Haltestelle" signs: green ring on signal yellow
@@ -177,14 +261,14 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
             'text-anchor': 'top',
             'text-optional': true,
           },
-          paint: { 'text-color': '#14213d', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+          paint: { 'text-color': ink.label, 'text-halo-color': ink.halo, 'text-halo-width': 1.5 },
         });
         m.addLayer({
           id: 'vehicle-selected',
           type: 'circle',
           source: 'vehicles',
           filter: ['==', ['get', 'selected'], true],
-          paint: { 'circle-radius': 21, 'circle-color': '#14213d', 'circle-opacity': 0.16 },
+          paint: { 'circle-radius': 21, 'circle-color': ink.shade, 'circle-opacity': 0.16 },
         });
         // Outer ring = crowding, inner disc = line colour, arrow = direction of travel
         m.addLayer({
@@ -230,10 +314,26 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
 
         const vehicleLayers = ['vehicle-ring', 'vehicle-body'];
         m.on('click', (e) => {
-          const hit = m.queryRenderedFeatures(e.point, { layers: vehicleLayers })[0];
-          onSelectRef.current(hit ? String(hit.properties.id) : null);
+          // A vehicle under the pointer wins over a stop
+          const vehicle = m.queryRenderedFeatures(e.point, { layers: vehicleLayers })[0];
+          if (vehicle) return onSelectRef.current(String(vehicle.properties.id));
+          const { x, y } = e.point;
+          const box: [[number, number], [number, number]] = [
+            [x - STOP_HIT_PX, y - STOP_HIT_PX],
+            [x + STOP_HIT_PX, y + STOP_HIT_PX],
+          ];
+          const nearest = m
+            .queryRenderedFeatures(box, { layers: ['stops'] })
+            .map((f) => {
+              const p = m.project((f.geometry as GeoJSON.Point).coordinates as [number, number]);
+              return { id: String(f.properties.id), gap: Math.hypot(p.x - x, p.y - y) };
+            })
+            .sort((a, b) => a.gap - b.gap)[0];
+          if (nearest) return onSelectStopRef.current(nearest.id);
+          onSelectRef.current(null);
+          onSelectStopRef.current(null);
         });
-        for (const layer of vehicleLayers) {
+        for (const layer of [...vehicleLayers, 'stops']) {
           m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
           m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
         }
@@ -280,6 +380,13 @@ export function LiveMap({ routes, stops, vehicles, selectedId, focusRequest, onS
       });
     }
   }, [ready, routes, stops]);
+
+  // ---- highlight the selected stop ----
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    map.setFilter('stop-selected', ['==', ['get', 'id'], selectedStopId ?? '']);
+  }, [ready, selectedStopId]);
 
   // ---- vehicles: start a glide for every vehicle that reported something new ----
   useEffect(() => {

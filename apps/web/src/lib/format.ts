@@ -1,4 +1,4 @@
-import type { CrowdingLevel, LiveVehicle, Route } from '../types';
+import type { ArrivalStatus, CrowdingLevel, LiveVehicle, Route } from '../types';
 
 /** Plain-language crowding, so the meaning never depends on colour alone (NFR3.2). */
 export const CROWDING_TEXT: Record<CrowdingLevel, string> = {
@@ -21,6 +21,21 @@ export function destination(vehicle: LiveVehicle, route: Route | undefined): str
   if (!route) return 'Not in service';
   const towards = vehicle.direction === 1 ? route.startPoint : route.endPoint;
   return towards ?? route.longName ?? route.shortName;
+}
+
+/** Seconds left, counted down locally from when the answer arrived. */
+export function secondsLeft(etaSeconds: number, receivedAt: number, now: number): number {
+  return Math.max(0, etaSeconds - (now - receivedAt) / 1000);
+}
+
+/** Departure-board wording: "At stop", "Leaving", "Now", "3 min"; "about" after a turnaround. */
+export function arrivalText(status: ArrivalStatus, seconds: number): string {
+  if (status === 'at_stop') return 'At stop';
+  if (status === 'leaving') return 'Leaving';
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  // A vehicle still to turn round at the terminus is never "Now": the layover makes it uncertain
+  if (status === 'after_turnaround') return `about ${minutes} min`;
+  return seconds < 45 ? 'Now' : `${minutes} min`;
 }
 
 /** A vehicle that has not reported for a while may have lost its signal. */

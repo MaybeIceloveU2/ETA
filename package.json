@@ -15,6 +15,7 @@
     "dev:api": "npm run start:dev -w apps/api",
     "dev:web": "npm run dev -w apps/web",
     "sim": "npm start -w apps/simulator --",
+    "eval:eta": "npm run eval:eta -w apps/simulator --",
     "build": "npm run build --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "lint": "eslint .",

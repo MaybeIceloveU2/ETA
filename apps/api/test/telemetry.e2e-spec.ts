@@ -5,7 +5,7 @@
 import 'dotenv/config';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { Redis } from 'ioredis';
@@ -85,7 +85,15 @@ describe('Telemetry → live map (e2e)', () => {
   it('stores, caches and pushes a reading to clients within 5 seconds (NFR1.1)', async () => {
     const pushed = nextUpdate();
     const sentAt = Date.now();
-    await send({ trackerId: TRACKER, lat: 52.3917, lon: 13.0667, speedKmh: 25, passengerCount: 60 })
+    await send({
+      trackerId: TRACKER,
+      lat: 52.3917,
+      lon: 13.0667,
+      speedKmh: 25,
+      passengerCount: 60,
+      routeId: 'sample-96',
+      direction: 0,
+    })
       .expect(202)
       .expect({ accepted: true, live: true });
 
@@ -98,11 +106,11 @@ describe('Telemetry → live map (e2e)', () => {
     const live = await request(baseUrl).get('/api/vehicles/live').expect(200);
     expect(live.body.map((v: LiveVehicle) => v.vehicleId)).toContain(vehicleId);
 
-    const [{ count }] = await db
-      .select({ count: sql<number>`count(*)::int` })
+    const history = await db
+      .select({ routeId: gpsLogs.routeId, direction: gpsLogs.direction })
       .from(gpsLogs)
       .where(eq(gpsLogs.vehicleId, vehicleId));
-    expect(count).toBe(1);
+    expect(history).toEqual([{ routeId: 'sample-96', direction: 0 }]);
   });
 
   it('computes heading from consecutive positions', async () => {

@@ -8,5 +8,6 @@ import { TelemetryService } from './telemetry.service.js';
 @Module({
   controllers: [TelemetryController],
   providers: [TelemetryService, LiveStore, LiveGateway, DeviceKeyGuard],
+  exports: [LiveStore],
 })
 export class TelemetryModule {}

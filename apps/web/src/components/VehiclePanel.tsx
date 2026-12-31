@@ -1,11 +1,18 @@
-import type { Connection } from '../api';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { ArrivalsState, Connection } from '../api';
 import { destination, isSignalLost, movement, secondsAgo } from '../lib/format';
-import type { LiveVehicle, Route } from '../types';
+import { readPref, writePref } from '../lib/prefs';
+import type { ThemeChoice } from '../lib/theme';
+import type { WeatherState } from '../lib/weather';
+import type { LiveVehicle, Route, Stop } from '../types';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
+import { StopArrivals } from './StopArrivals';
+import { StopSearch } from './StopSearch';
 
 interface Props {
   routes: Route[];
+  stops: Stop[];
   vehicles: LiveVehicle[];
   connection: Connection;
   lastUpdateAt: string | null;
@@ -13,9 +20,18 @@ interface Props {
   selectedId: string | null;
   onSelect: (vehicleId: string) => void;
   onClearSelection: () => void;
+  selectedStop: Stop | undefined;
+  arrivals: ArrivalsState;
+  onSelectStop: (stopId: string | null) => void;
   expanded: boolean;
   onToggle: () => void;
+  themeChoice: ThemeChoice;
+  onThemeChange: (choice: ThemeChoice) => void;
+  weather: WeatherState;
 }
+
+const WIDE_SCREEN = '(min-width: 721px)';
+const savedWidth = Number(readPref('panel-width')); // 0 or NaN when nothing is saved
 
 const CONNECTION_TEXT: Record<Connection, string> = {
   connecting: 'Connecting',
@@ -26,6 +42,7 @@ const CONNECTION_TEXT: Record<Connection, string> = {
 export function VehiclePanel(props: Props) {
   const {
     routes,
+    stops,
     vehicles,
     connection,
     lastUpdateAt,
@@ -33,9 +50,33 @@ export function VehiclePanel(props: Props) {
     selectedId,
     onSelect,
     onClearSelection,
+    selectedStop,
+    arrivals,
+    onSelectStop,
     expanded,
     onToggle,
+    themeChoice,
+    onThemeChange,
+    weather,
   } = props;
+  const [collapsed, setCollapsed] = useState(() => readPref('panel-collapsed') === '1');
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => writePref('panel-collapsed', collapsed ? '1' : '0'), [collapsed]);
+
+  // Remember the width the user drags the panel to (CSS resize, wide screens only)
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(() => {
+      if (window.matchMedia(WIDE_SCREEN).matches) {
+        writePref('panel-width', String(Math.round(panel.offsetWidth)));
+      }
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
   const routeById = new Map(routes.map((r) => [r.id, r]));
   const selected = vehicles.find((v) => v.vehicleId === selectedId);
 
@@ -46,27 +87,74 @@ export function VehiclePanel(props: Props) {
   const unassigned = vehicles.filter((v) => !v.routeId || !routeById.has(v.routeId));
 
   return (
-    <aside className={`panel ${expanded ? 'is-expanded' : ''}`} aria-label="Vehicles">
-      <button className="panel__handle" onClick={onToggle} aria-expanded={expanded}>
-        <span className="visually-hidden">{expanded ? 'Collapse list' : 'Expand list'}</span>
+    <aside
+      ref={panelRef}
+      className={`panel ${expanded ? 'is-expanded' : ''} ${collapsed ? 'is-collapsed' : ''}`}
+      style={savedWidth > 0 ? ({ '--panel-width': `${savedWidth}px` } as CSSProperties) : undefined}
+      aria-label="Vehicles"
+    >
+      <button
+        className="panel__handle"
+        onClick={() => (collapsed ? setCollapsed(false) : onToggle())}
+        aria-expanded={expanded && !collapsed}
+      >
+        <span className="visually-hidden">
+          {expanded && !collapsed ? 'Collapse list' : 'Expand list'}
+        </span>
       </button>
 
       <header className="panel__header">
-        <h1 className="brand">
-          <span className="brand__sign" aria-hidden="true">
-            H
-          </span>
-          Potsdam Live
-        </h1>
-        <p className={`status status--${connection}`} aria-live="polite">
-          <span className="status__dot" aria-hidden="true" />
-          <span>
-            {connection === 'live'
-              ? `Live, updated ${secondsAgo(lastUpdateAt, now)}`
-              : CONNECTION_TEXT[connection]}
-          </span>
-        </p>
+        <div className="panel__top">
+          <h1 className="brand">
+            <span className="stop-sign" aria-hidden="true">
+              H
+            </span>
+            Potsdam Live
+          </h1>
+          <button
+            className="panel__hide"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-expanded={!collapsed}
+            aria-controls="vehicle-list"
+          >
+            {collapsed ? 'Show list' : 'Hide list'}
+          </button>
+        </div>
+        <div className="panel__status-row">
+          <p className={`status status--${connection}`} aria-live="polite">
+            <span className="status__dot" aria-hidden="true" />
+            <span>
+              {connection === 'live'
+                ? `Live, updated ${secondsAgo(lastUpdateAt, now)}`
+                : CONNECTION_TEXT[connection]}
+            </span>
+          </p>
+          <select
+            className="theme-select"
+            aria-label="Colour theme"
+            value={themeChoice}
+            onChange={(e) => onThemeChange(e.target.value as ThemeChoice)}
+          >
+            <option value="auto">Auto</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="weather">Weather</option>
+          </select>
+        </div>
+        {themeChoice === 'weather' && <WeatherNote weather={weather} />}
+        <StopSearch stops={stops} onSelect={onSelectStop} />
       </header>
+
+      {selectedStop && (
+        <StopArrivals
+          stop={selectedStop}
+          arrivals={arrivals}
+          routeById={routeById}
+          now={now}
+          onSelectVehicle={onSelect}
+          onClose={() => onSelectStop(null)}
+        />
+      )}
 
       {selected && (
         <section className="detail" aria-label={`Selected vehicle ${selected.label}`}>
@@ -104,7 +192,7 @@ export function VehiclePanel(props: Props) {
         </section>
       )}
 
-      <div className="panel__list">
+      <div className="panel__list" id="vehicle-list" hidden={collapsed}>
         {vehicles.length === 0 ? (
           <p className="empty">
             {connection === 'live'
@@ -154,5 +242,20 @@ export function VehiclePanel(props: Props) {
         OpenFreeMap.
       </footer>
     </aside>
+  );
+}
+
+function WeatherNote({ weather }: { weather: WeatherState }) {
+  const { status, look, nearYou } = weather;
+  return (
+    <p className="weather-note" aria-live="polite">
+      {status === 'ready' && look && `${look.label} ${nearYou ? 'near you' : 'in Potsdam'}. `}
+      {status === 'loading' && 'Checking the weather… '}
+      {status === 'error' && 'Weather unavailable, so the theme follows your system setting. '}
+      Weather data:{' '}
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+        Open-Meteo
+      </a>
+    </p>
   );
 }
