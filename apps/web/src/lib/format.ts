@@ -1,4 +1,4 @@
-import type { ArrivalStatus, CrowdingLevel, LiveVehicle, Route } from '../types';
+import type { ArrivalStatus, CrowdingLevel, HourCrowding, LiveVehicle, Route } from '../types';
 
 /** Plain-language crowding, so the meaning never depends on colour alone (NFR3.2). */
 export const CROWDING_TEXT: Record<CrowdingLevel, string> = {
@@ -79,4 +79,29 @@ export const FALLBACK_ROUTE_COLOR = { bus: '#5b6b85', tram: '#b8122d' } as const
 export function routeColor(route: Route | undefined): string {
   if (!route) return '#8a94a6';
   return route.color ?? FALLBACK_ROUTE_COLOR[route.type];
+}
+
+/** Hour of the day (0–23) in a time zone, e.g. the API's Europe/Berlin. */
+export function localHour(now: number, timeZone: string): number {
+  const hour = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).format(now);
+  return Number(hour);
+}
+
+export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
+/** One sentence for the crowding history chart, so it never relies on the bars alone. */
+export function crowdingSummary(hours: HourCrowding[], currentHour: number): string {
+  const known = hours.filter((h) => h.occupancy !== null);
+  if (known.length === 0) return 'No history yet. It builds up as vehicles report.';
+  const busiest = known.reduce((a, b) => ((b.occupancy ?? 0) > (a.occupancy ?? 0) ? b : a));
+  const now = hours[currentHour];
+  const nowText =
+    now && now.occupancy !== null
+      ? `Usually ${CROWDING_TEXT[now.level].toLowerCase()} at this hour.`
+      : 'No history for this hour yet.';
+  return `${nowText} Busiest around ${hourLabel(busiest.hour)}.`;
 }

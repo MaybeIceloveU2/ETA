@@ -25,6 +25,27 @@ export class NetworkController {
     return this.network.getRoute(id);
   }
 
+  /** GET /api/routes/:id/crowding?direction=0&days=28 — usual crowding per hour (UC003) */
+  @Get('routes/:id/crowding')
+  crowding(
+    @Param('id') id: string,
+    @Query('direction') direction?: string,
+    @Query('days') days?: string,
+  ) {
+    if (direction !== undefined && direction !== '0' && direction !== '1') {
+      throw new BadRequestException('direction must be 0 or 1');
+    }
+    const n = days === undefined ? 28 : Number(days);
+    if (!Number.isInteger(n) || n < 1 || n > 90) {
+      throw new BadRequestException('days must be an integer between 1 and 90');
+    }
+    return this.network.crowdingHistory(
+      id,
+      direction === undefined ? undefined : direction === '1' ? 1 : 0,
+      n,
+    );
+  }
+
   /** GET /api/stops — every stop on an active route */
   @Get('stops')
   listStops() {

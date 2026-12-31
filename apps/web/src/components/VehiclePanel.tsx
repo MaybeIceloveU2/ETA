@@ -5,6 +5,7 @@ import { readPref, writePref } from '../lib/prefs';
 import type { ThemeChoice } from '../lib/theme';
 import type { WeatherState } from '../lib/weather';
 import type { LiveVehicle, Route, Stop } from '../types';
+import { CrowdingHistory } from './CrowdingHistory';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
 import { StopArrivals } from './StopArrivals';
@@ -189,6 +190,7 @@ export function VehiclePanel(props: Props) {
           </dl>
           <Occupancy level={selected.crowding} />
           <p className="detail__seen">Position updated {secondsAgo(selected.recordedAt, now)}</p>
+          <CrowdingHistory routeId={selected.routeId} direction={selected.direction} now={now} />
         </section>
       )}
 

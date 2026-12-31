@@ -14,17 +14,18 @@ origin. Environment variables (optional):
 | `VITE_API_URL`   | same origin          | API base URL when it runs elsewhere |
 | `VITE_MAP_STYLE` | OpenFreeMap positron | Any MapLibre style URL              |
 
-| File                          | Responsibility                                                  |
-| ----------------------------- | --------------------------------------------------------------- |
-| `api.ts`                      | REST loading and the Socket.IO live connection                  |
-| `components/LiveMap.tsx`      | MapLibre layers for routes, stops and vehicles; smooth movement |
-| `components/VehiclePanel.tsx` | Vehicles by line, selected-vehicle details                      |
-| `components/StopArrivals.tsx` | Departure board for a selected stop (UC002)                     |
-| `components/StopSearch.tsx`   | Find a stop by name, for keyboard use without the map           |
-| `lib/motion.ts`               | Gliding between position updates                                |
-| `lib/format.ts`               | Wording, destination, badge contrast                            |
-| `lib/prefs.ts`                | Panel width and hidden list, kept between visits                |
-| `lib/theme.ts`                | Light / dark / auto / weather theme                             |
-| `lib/weather.ts`              | Weather look: Open-Meteo, location rounded to ~1 km             |
+| File                             | Responsibility                                                  |
+| -------------------------------- | --------------------------------------------------------------- |
+| `api.ts`                         | REST loading and the Socket.IO live connection                  |
+| `components/LiveMap.tsx`         | MapLibre layers for routes, stops and vehicles; smooth movement |
+| `components/VehiclePanel.tsx`    | Vehicles by line, selected-vehicle details                      |
+| `components/StopArrivals.tsx`    | Departure board for a selected stop (UC002)                     |
+| `components/CrowdingHistory.tsx` | How full the selected vehicle's line usually is, per hour       |
+| `components/StopSearch.tsx`      | Find a stop by name, for keyboard use without the map           |
+| `lib/motion.ts`                  | Gliding between position updates                                |
+| `lib/format.ts`                  | Wording, destination, badge contrast                            |
+| `lib/prefs.ts`                   | Panel width and hidden list, kept between visits                |
+| `lib/theme.ts`                   | Light / dark / auto / weather theme                             |
+| `lib/weather.ts`                 | Weather look: Open-Meteo, location rounded to ~1 km             |
 
 Crowding is shown three ways (ring colour, people icons, words) so it never relies on colour alone.

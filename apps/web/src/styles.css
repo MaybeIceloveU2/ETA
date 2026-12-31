@@ -483,6 +483,95 @@ button {
   font-weight: 600;
 }
 
+/* ---------- crowding history (one line, 24 hours) ---------- */
+
+.history {
+  margin: 0.9rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--rule);
+}
+
+.history__title {
+  font-family: var(--font-sign);
+  font-weight: 600;
+  font-size: var(--step-0);
+}
+
+.history__summary,
+.history__note {
+  margin: 0.15rem 0 0.55rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.history__bars {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 2px; /* surface gap between bars */
+  align-items: end;
+  height: 3.5rem;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Full-height column, so the hover target is bigger than the bar */
+.history__hour {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.history__bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+}
+
+.history__bar--low {
+  background: var(--low);
+}
+
+.history__bar--medium {
+  background: var(--medium);
+}
+
+.history__bar--high {
+  background: var(--high);
+}
+
+/* No data: a short dotted stub, so a gap reads as "unknown", not "empty bus" */
+.history__bar--unknown {
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--ink-faint) 0 2px, transparent 2px 4px);
+  opacity: 0.6;
+}
+
+.history__hour.is-now::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  border: 4px solid transparent;
+  border-bottom-color: var(--ink);
+  transform: translateX(-50%);
+}
+
+.history__axis {
+  position: relative;
+  height: 1.2rem;
+  margin-top: 0.45rem;
+  font-size: 0.6875rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.history__axis span {
+  position: absolute;
+  top: 0;
+}
+
 /* ---------- occupancy ---------- */
 
 .occupancy {

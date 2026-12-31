@@ -60,3 +60,20 @@ export interface ArrivalsResponse {
   generatedAt: string;
   arrivals: Arrival[];
 }
+
+/** GET /api/routes/:id/crowding: usual crowding per local hour, mirrors the API. */
+export interface HourCrowding {
+  hour: number;
+  occupancy: number | null;
+  level: CrowdingLevel;
+  samples: number;
+}
+
+export interface CrowdingHistory {
+  routeId: string;
+  direction: 0 | 1 | null;
+  days: number;
+  timezone: string;
+  minSamples: number;
+  hours: HourCrowding[];
+}

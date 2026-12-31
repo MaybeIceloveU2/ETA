@@ -18,7 +18,7 @@ them.
 | --- | ------------------------------------------------------- | -------- | -------------------------------------- |
 | FR1 | Passengers can submit feedback about the service        | UC001    | planned (week 6)                       |
 | FR2 | Show ETA of vehicles for a selected stop                | UC002    | ✅ week 4                              |
-| FR3 | Show crowding level of each vehicle in real time        | UC003    | live ✅ (map + panel) · history week 4 |
+| FR3 | Show crowding level of each vehicle in real time        | UC003    | ✅ live (map + panel) + usual per hour |
 | FR4 | Show real-time vehicle locations on a map               | UC004    | ✅ week 2–3                            |
 | FR5 | Receive and process GPS + passenger count from vehicles | UC005    | ✅ week 2                              |
 | FR6 | Admin can add / edit / delete vehicles                  | UC006    | schema ✅ · API week 5                 |
