@@ -1,6 +1,13 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useAppliedTheme, useThemeChoice } from '../lib/theme';
-import { fetchSession, logIn, logOut, OFFLINE_TEXT, type Session } from './session';
+import {
+  fetchSession,
+  logIn,
+  logOut,
+  LOGOUT_FAILED_TEXT,
+  OFFLINE_TEXT,
+  type Session,
+} from './session';
 
 type State =
   | { status: 'checking' }
@@ -24,8 +31,10 @@ export function AdminApp() {
   };
   useEffect(check, []);
 
+  // Show "logged out" only once the server confirmed it: on a shared computer, a session that
+  // still lives behind a logged-out screen would let the next person in with a reload
   const signOut = async () => {
-    await logOut().catch(() => undefined); // the cookie is cleared or expires either way
+    await logOut();
     setState({ status: 'signed-out' });
   };
 
@@ -106,8 +115,22 @@ function LoginForm({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
   );
 }
 
-function SignedIn({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+function SignedIn({ session, onSignOut }: { session: Session; onSignOut: () => Promise<void> }) {
   const isAdmin = session.role === 'admin';
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const signOut = async () => {
+    setLeaving(true);
+    setError(null);
+    try {
+      await onSignOut(); // unmounts this card on success
+    } catch {
+      setError(LOGOUT_FAILED_TEXT);
+      setLeaving(false);
+    }
+  };
+
   return (
     <section className="admin__card" aria-labelledby="signed-in-title">
       <header className="admin__sign">
@@ -121,8 +144,16 @@ function SignedIn({ session, onSignOut }: { session: Session; onSignOut: () => v
           This account can't manage the fleet. Log out and log in with an admin account.
         </p>
       )}
-      <button type="button" className="admin__button admin__button--quiet" onClick={onSignOut}>
-        Log out
+      <p className="admin__error" role="alert">
+        {error}
+      </p>
+      <button
+        type="button"
+        className="admin__button admin__button--quiet"
+        onClick={signOut}
+        disabled={leaving}
+      >
+        {leaving ? 'Logging out…' : 'Log out'}
       </button>
     </section>
   );

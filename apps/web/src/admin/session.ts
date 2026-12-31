@@ -52,11 +52,15 @@ export async function logIn(email: string, password: string): Promise<LoginResul
   }
 }
 
+export const LOGOUT_FAILED_TEXT = "Couldn't log out: you are still logged in. Try again.";
+
+/** Ends the session on the server. Throws unless the server confirmed it. */
 export async function logOut(): Promise<void> {
   // JSON body: the API refuses anything else, so another site cannot log you out with a form
-  await fetch('/api/auth/logout', {
+  const response = await fetch('/api/auth/logout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
+  if (!response.ok) throw new Error(`/api/auth/logout answered ${response.status}`);
 }
