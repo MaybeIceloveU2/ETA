@@ -1,4 +1,5 @@
 import { parseThemeChoice, resolveTheme } from './theme';
+import { weatherLook } from './weather';
 import { describe, expect, it } from 'vitest';
 import type { LiveVehicle, Route } from '../types';
 import {
@@ -131,5 +132,27 @@ describe('theme', () => {
     expect(parseThemeChoice(null)).toBe('auto');
     expect(parseThemeChoice('sepia')).toBe('auto');
     expect(parseThemeChoice('dark')).toBe('dark');
+    expect(parseThemeChoice('weather')).toBe('weather');
+  });
+
+  it('uses the weather theme only in weather mode, once it is known', () => {
+    expect(resolveTheme('weather', false, 'dark')).toBe('dark');
+    expect(resolveTheme('weather', true, undefined)).toBe('dark');
+    expect(resolveTheme('auto', false, 'dark')).toBe('light');
+  });
+});
+
+describe('weatherLook', () => {
+  it.each([
+    [0, true, 'light', 'none', 'Clear'],
+    [0, false, 'dark', 'none', 'Clear, night'],
+    [3, true, 'light', 'fog', 'Cloudy'],
+    [45, true, 'light', 'fog', 'Fog'],
+    [73, true, 'light', 'snow', 'Snow'],
+    [86, false, 'dark', 'snow', 'Snow, night'],
+    [80, false, 'dark', 'none', 'Rain, night'],
+    [2, true, 'light', 'none', 'Partly cloudy'],
+  ] as const)('code %i, day %s: %s theme, %s', (code, isDay, theme, effect, label) => {
+    expect(weatherLook(code, isDay)).toEqual({ theme, effect, label });
   });
 });

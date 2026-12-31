@@ -3,6 +3,7 @@ import type { ArrivalsState, Connection } from '../api';
 import { destination, isSignalLost, movement, secondsAgo } from '../lib/format';
 import { readPref, writePref } from '../lib/prefs';
 import type { ThemeChoice } from '../lib/theme';
+import type { WeatherState } from '../lib/weather';
 import type { LiveVehicle, Route, Stop } from '../types';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
@@ -26,6 +27,7 @@ interface Props {
   onToggle: () => void;
   themeChoice: ThemeChoice;
   onThemeChange: (choice: ThemeChoice) => void;
+  weather: WeatherState;
 }
 
 const WIDE_SCREEN = '(min-width: 721px)';
@@ -55,6 +57,7 @@ export function VehiclePanel(props: Props) {
     onToggle,
     themeChoice,
     onThemeChange,
+    weather,
   } = props;
   const [collapsed, setCollapsed] = useState(() => readPref('panel-collapsed') === '1');
   const panelRef = useRef<HTMLElement>(null);
@@ -135,8 +138,10 @@ export function VehiclePanel(props: Props) {
             <option value="auto">Auto</option>
             <option value="light">Light</option>
             <option value="dark">Dark</option>
+            <option value="weather">Weather</option>
           </select>
         </div>
+        {themeChoice === 'weather' && <WeatherNote weather={weather} />}
         <StopSearch stops={stops} onSelect={onSelectStop} />
       </header>
 
@@ -237,5 +242,20 @@ export function VehiclePanel(props: Props) {
         OpenFreeMap.
       </footer>
     </aside>
+  );
+}
+
+function WeatherNote({ weather }: { weather: WeatherState }) {
+  const { status, look, nearYou } = weather;
+  return (
+    <p className="weather-note" aria-live="polite">
+      {status === 'ready' && look && `${look.label} ${nearYou ? 'near you' : 'in Potsdam'}. `}
+      {status === 'loading' && 'Checking the weather… '}
+      {status === 'error' && 'Weather unavailable, so the theme follows your system setting. '}
+      Weather data:{' '}
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+        Open-Meteo
+      </a>
+    </p>
   );
 }

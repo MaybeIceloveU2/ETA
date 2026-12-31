@@ -659,6 +659,134 @@ button {
   color: var(--ink);
 }
 
+/* ---------- weather look ---------- */
+
+.weather-note {
+  margin: 0.3rem 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.weather-note a {
+  color: inherit;
+}
+
+/* Over the map, under the panel; never catches clicks */
+.weather-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  --flake: #ffffff;
+  --flake-rim: rgb(70 90 125 / 0.55); /* plain white flakes vanish on the light map */
+  --fog: rgb(240 243 248 / 0.6);
+}
+
+[data-theme='dark'] .weather-fx {
+  --flake: rgb(255 255 255 / 0.85);
+  --flake-rim: transparent;
+  --fog: rgb(190 196 206 / 0.13);
+}
+
+/* Two layers of scattered flakes. Each layer moves by a whole number of its tiles (4 × 280 px,
+   4 × 300 px), so the loop has no seam. */
+.weather-fx--snow::before,
+.weather-fx--snow::after {
+  content: '';
+  position: absolute;
+  inset: -1120px 0 0;
+  background-image:
+    radial-gradient(
+      circle at 12% 18%,
+      var(--flake) 0 1.7px,
+      var(--flake-rim) 2.1px 2.5px,
+      transparent 3.1px
+    ),
+    radial-gradient(
+      circle at 47% 6%,
+      var(--flake) 0 1.1px,
+      var(--flake-rim) 1.5px 1.9px,
+      transparent 2.5px
+    ),
+    radial-gradient(
+      circle at 81% 33%,
+      var(--flake) 0 1.5px,
+      var(--flake-rim) 1.9px 2.3px,
+      transparent 2.9px
+    ),
+    radial-gradient(
+      circle at 29% 57%,
+      var(--flake) 0 1px,
+      var(--flake-rim) 1.4px 1.8px,
+      transparent 2.4px
+    ),
+    radial-gradient(
+      circle at 66% 71%,
+      var(--flake) 0 1.8px,
+      var(--flake-rim) 2.2px 2.6px,
+      transparent 3.2px
+    ),
+    radial-gradient(
+      circle at 92% 88%,
+      var(--flake) 0 1.2px,
+      var(--flake-rim) 1.6px 2px,
+      transparent 2.6px
+    ),
+    radial-gradient(
+      circle at 8% 91%,
+      var(--flake) 0 1.4px,
+      var(--flake-rim) 1.8px 2.2px,
+      transparent 2.8px
+    );
+  background-size: 280px 280px;
+  animation: snow-fall 18s linear infinite;
+}
+
+.weather-fx--snow::after {
+  inset: -1200px 0 0;
+  background-size: 300px 300px;
+  background-position: 130px 70px;
+  opacity: 0.6;
+  animation-duration: 30s;
+  --fall: 1200px;
+}
+
+@keyframes snow-fall {
+  to {
+    transform: translateY(var(--fall, 1120px));
+  }
+}
+
+.weather-fx--fog {
+  background: linear-gradient(to bottom, var(--fog), transparent 75%);
+}
+
+.weather-fx--fog::before {
+  content: '';
+  position: absolute;
+  inset: -20% -40%;
+  background:
+    radial-gradient(ellipse 30% 18% at 30% 40%, var(--fog), transparent 70%),
+    radial-gradient(ellipse 28% 16% at 68% 62%, var(--fog), transparent 70%),
+    radial-gradient(ellipse 24% 14% at 52% 22%, var(--fog), transparent 70%),
+    radial-gradient(ellipse 26% 15% at 20% 78%, var(--fog), transparent 70%);
+  animation: fog-drift 70s ease-in-out infinite alternate;
+}
+
+@keyframes fog-drift {
+  to {
+    transform: translateX(14%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-fx::before,
+  .weather-fx::after {
+    animation: none;
+  }
+}
+
 /* ---------- theme picker ---------- */
 
 .panel__status-row {

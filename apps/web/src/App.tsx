@@ -2,13 +2,17 @@ import { useMemo, useState } from 'react';
 import { useArrivals, useLiveVehicles, useNetwork, useNow } from './api';
 import { LiveMap } from './components/LiveMap';
 import { VehiclePanel } from './components/VehiclePanel';
-import { useTheme } from './lib/theme';
+import { useAppliedTheme, useThemeChoice } from './lib/theme';
+import { useWeather } from './lib/weather';
 
 export function App() {
   const network = useNetwork();
   const live = useLiveVehicles();
   const now = useNow();
-  const { choice: themeChoice, setChoice: setThemeChoice, theme } = useTheme();
+  const [themeChoice, setThemeChoice] = useThemeChoice();
+  const weather = useWeather(themeChoice === 'weather');
+  const theme = useAppliedTheme(themeChoice, weather.look?.theme);
+  const effect = themeChoice === 'weather' ? (weather.look?.effect ?? 'none') : 'none';
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const arrivals = useArrivals(selectedStopId);
@@ -44,8 +48,8 @@ export function App() {
 
   return (
     <main className="app">
-      {/* shortcut: a new theme rebuilds the map (style + layers) and resets the view; switch with
-          setStyle if themes start changing on their own, e.g. by time of day */}
+      {/* shortcut: a new theme rebuilds the map (style + layers) and resets the view. Weather mode
+          does this at sunrise and sunset; switch to setStyle if that starts to annoy */}
       <LiveMap
         key={theme}
         theme={theme}
@@ -58,6 +62,9 @@ export function App() {
         onSelect={selectVehicle}
         onSelectStop={selectStop}
       />
+      {effect !== 'none' && (
+        <div className={`weather-fx weather-fx--${effect}`} aria-hidden="true" />
+      )}
       <VehiclePanel
         routes={routes}
         stops={stops}
@@ -78,6 +85,7 @@ export function App() {
         onToggle={() => setExpanded((e) => !e)}
         themeChoice={themeChoice}
         onThemeChange={setThemeChoice}
+        weather={weather}
       />
     </main>
   );
