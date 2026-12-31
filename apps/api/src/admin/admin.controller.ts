@@ -12,10 +12,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AdminGuard, JsonBodyGuard, SessionGuard } from '../auth/auth.guards.js';
-import { checkVehicle } from './admin.logic.js';
+import { checkRouteChange, checkVehicle } from './admin.logic.js';
 import { AdminService } from './admin.service.js';
 
-/** Fleet management (FR6, UC006). Every route needs a logged-in admin (NFR2.1). */
+/** Fleet and route management (FR6, FR7). Every endpoint needs a logged-in admin (NFR2.1). */
 @Controller('admin')
 @UseGuards(SessionGuard, AdminGuard)
 export class AdminController {
@@ -43,6 +43,21 @@ export class AdminController {
     const input = checkVehicle(body, true);
     if (!input.ok) throw new BadRequestException(input.errors);
     return this.admin.updateVehicle(id, input.value);
+  }
+
+  /** GET /api/admin/routes — every route, also inactive ones */
+  @Get('routes')
+  listRoutes() {
+    return this.admin.listRoutes();
+  }
+
+  /** PATCH /api/admin/routes/:id { shortName?, longName?, color?, isActive? } */
+  @Patch('routes/:id')
+  @UseGuards(JsonBodyGuard)
+  updateRoute(@Param('id') id: string, @Body() body: unknown) {
+    const input = checkRouteChange(body);
+    if (!input.ok) throw new BadRequestException(input.errors);
+    return this.admin.updateRoute(id, input.value);
   }
 
   /** DELETE /api/admin/vehicles/:id — 204, or 409 if it already has history */

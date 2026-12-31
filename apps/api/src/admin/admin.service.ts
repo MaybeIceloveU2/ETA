@@ -1,9 +1,9 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../db/database.module.js';
-import { vehicles } from '../db/schema.js';
+import { routes, vehicles } from '../db/schema.js';
 import { TelemetryService } from '../telemetry/telemetry.service.js';
-import { pgError, UNIQUE_FIELDS, type VehicleFields } from './admin.logic.js';
+import { pgError, type RouteFields, UNIQUE_FIELDS, type VehicleFields } from './admin.logic.js';
 
 /** Everything an admin sees about a vehicle. The public list leaves out plate and tracker. */
 const ADMIN_VEHICLE = {
@@ -15,6 +15,16 @@ const ADMIN_VEHICLE = {
   trackerId: vehicles.trackerId,
   isActive: vehicles.isActive,
   createdAt: vehicles.createdAt,
+};
+
+/** A route as the admin list shows it; stops and shape stay in GET /api/routes/:id. */
+const ADMIN_ROUTE = {
+  id: routes.id,
+  shortName: routes.shortName,
+  longName: routes.longName,
+  type: routes.type,
+  color: routes.color,
+  isActive: routes.isActive,
 };
 
 @Injectable()
@@ -40,6 +50,24 @@ export class AdminService {
       this.db.update(vehicles).set(fields).where(eq(vehicles.id, id)).returning(ADMIN_VEHICLE),
     );
     if (!row) throw new NotFoundException(`Vehicle ${id} not found`);
+    return row;
+  }
+
+  /** All routes, also the ones switched off, which passengers no longer see. */
+  listRoutes() {
+    return this.db
+      .select(ADMIN_ROUTE)
+      .from(routes)
+      .orderBy(asc(routes.type), asc(routes.shortName));
+  }
+
+  async updateRoute(id: string, fields: Partial<RouteFields>) {
+    const [row] = await this.db
+      .update(routes)
+      .set(fields)
+      .where(eq(routes.id, id))
+      .returning(ADMIN_ROUTE);
+    if (!row) throw new NotFoundException(`Route ${id} not found`);
     return row;
   }
 

@@ -1,17 +1,17 @@
 /**
- * End-to-end: fleet management by an admin (FR6, NFR2.1).
- * Creates its own accounts and vehicles (labels start with E2E-ADM-), and removes them after.
+ * End-to-end: fleet and route management by an admin (FR6, FR7, NFR2.1).
+ * Creates its own accounts, vehicles (labels start with E2E-ADM-) and route, and removes them after.
  */
 import 'dotenv/config';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
-import { inArray, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { DRIZZLE, type Database } from '../src/db/database.module.js';
-import { gpsLogs, users, vehicles } from '../src/db/schema.js';
+import { gpsLogs, routes, users, vehicles } from '../src/db/schema.js';
 import { REDIS } from '../src/redis/redis.module.js';
 
 const DEVICE_KEY = 'e2e-device-key';
@@ -21,6 +21,7 @@ const ADMIN = `e2e-fleet-admin-${STAMP}@example.com`;
 const PASSENGER = `e2e-fleet-passenger-${STAMP}@example.com`;
 const PREFIX = `E2E-ADM-${STAMP.toString(36).slice(-6)}`; // short: plates allow 20 characters
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
+const ROUTE_ID = `${PREFIX}-ROUTE`;
 
 const newVehicle = (n: number) => ({
   label: `${PREFIX}-${n}`,
@@ -68,6 +69,7 @@ describe('Admin fleet management (e2e)', () => {
       { email: ADMIN, passwordHash, role: 'admin' },
       { email: PASSENGER, passwordHash, role: 'passenger' },
     ]);
+    await db.insert(routes).values({ id: ROUTE_ID, shortName: 'E2E', type: 'bus' });
     admin = await loginCookie(ADMIN);
     passenger = await loginCookie(PASSENGER);
   });
@@ -84,6 +86,7 @@ describe('Admin fleet management (e2e)', () => {
         await db.delete(gpsLogs).where(inArray(gpsLogs.vehicleId, ids));
         await db.delete(vehicles).where(inArray(vehicles.id, ids));
       }
+      await db.delete(routes).where(eq(routes.id, ROUTE_ID));
       await db.delete(users).where(inArray(users.email, [ADMIN, PASSENGER]));
     }
     await app?.close();
@@ -94,6 +97,8 @@ describe('Admin fleet management (e2e)', () => {
     ['post', '/api/admin/vehicles', newVehicle(0)],
     ['patch', `/api/admin/vehicles/${UNKNOWN_ID}`, { capacity: 50 }],
     ['delete', `/api/admin/vehicles/${UNKNOWN_ID}`],
+    ['get', '/api/admin/routes'],
+    ['patch', `/api/admin/routes/${ROUTE_ID}`, { isActive: false }],
   ];
 
   it.each(ROUTES)(
@@ -204,5 +209,66 @@ describe('Admin fleet management (e2e)', () => {
     await api().delete(`/api/admin/vehicles/${spare.id}`).set('Cookie', admin).expect(204);
     await api().delete(`/api/admin/vehicles/${spare.id}`).set('Cookie', admin).expect(404);
     await report(spare.trackerId).expect(404); // the tracker is unknown again
+  });
+
+  it('renames and recolours a route, and passengers see it', async () => {
+    const changed = await api()
+      .patch(`/api/admin/routes/${ROUTE_ID}`)
+      .set('Cookie', admin)
+      .send({ shortName: ' E2E-X ', longName: 'Test line', color: '#1a2b3c' })
+      .expect(200);
+    expect(changed.body).toMatchObject({
+      id: ROUTE_ID,
+      shortName: 'E2E-X',
+      longName: 'Test line',
+      color: '#1a2b3c',
+      type: 'bus',
+      isActive: true,
+    });
+
+    const publicList = await api().get('/api/routes').expect(200);
+    expect(publicList.body.find((r: { id: string }) => r.id === ROUTE_ID)).toMatchObject({
+      shortName: 'E2E-X',
+      color: '#1a2b3c',
+    });
+  });
+
+  it('switching a route off hides it from passengers, not from the admin list', async () => {
+    const inPublicList = async () =>
+      (await api().get('/api/routes').expect(200)).body.some(
+        (r: { id: string }) => r.id === ROUTE_ID,
+      );
+
+    await api()
+      .patch(`/api/admin/routes/${ROUTE_ID}`)
+      .set('Cookie', admin)
+      .send({ isActive: false })
+      .expect(200);
+    expect(await inPublicList()).toBe(false);
+    const adminList = await api().get('/api/admin/routes').set('Cookie', admin).expect(200);
+    expect(adminList.body.find((r: { id: string }) => r.id === ROUTE_ID)).toMatchObject({
+      isActive: false,
+    });
+
+    await api()
+      .patch(`/api/admin/routes/${ROUTE_ID}`)
+      .set('Cookie', admin)
+      .send({ isActive: true })
+      .expect(200);
+    expect(await inPublicList()).toBe(true);
+  });
+
+  it('refuses a bad colour or a feed field (400) and answers 404 for an unknown route', async () => {
+    const bad = await api()
+      .patch(`/api/admin/routes/${ROUTE_ID}`)
+      .set('Cookie', admin)
+      .send({ color: 'red', type: 'tram' })
+      .expect(400);
+    expect(bad.body.message).toEqual(['type is not a route field', 'color must look like #1a2b3c']);
+    await api()
+      .patch('/api/admin/routes/no-such-route')
+      .set('Cookie', admin)
+      .send({ isActive: false })
+      .expect(404);
   });
 });

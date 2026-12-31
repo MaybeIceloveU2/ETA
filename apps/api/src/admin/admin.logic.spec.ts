@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkVehicle, pgError } from './admin.logic.js';
+import { checkRouteChange, checkVehicle, pgError } from './admin.logic.js';
 
 const NEW_BUS = {
   label: 'BUS-150',
@@ -70,6 +70,48 @@ describe('checkVehicle (change)', () => {
 
   it('still checks the fields it gets', () => {
     expect(checkVehicle({ capacity: -1 }, true).ok).toBe(false);
+  });
+});
+
+describe('checkRouteChange', () => {
+  it('accepts a name, colour and switch, trimming text', () => {
+    expect(
+      checkRouteChange({
+        shortName: ' 96 ',
+        longName: 'Hbf - Campus',
+        color: '#E2001A',
+        isActive: false,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { shortName: '96', longName: 'Hbf - Campus', color: '#E2001A', isActive: false },
+    });
+  });
+
+  it('lets null clear the long name and colour, but not the short name', () => {
+    expect(checkRouteChange({ longName: null, color: null })).toEqual({
+      ok: true,
+      value: { longName: null, color: null },
+    });
+    expect(checkRouteChange({ shortName: null }).ok).toBe(false);
+  });
+
+  it.each([
+    [{ color: 'red' }, 'color must look like #1a2b3c'],
+    [{ color: '#12345' }, 'color must look like #1a2b3c'],
+    [{ color: '#1234567' }, 'color must be text of 1-7 characters'],
+    [{ shortName: '' }, 'shortName must be text of 1-20 characters'],
+    [{ longName: 'x'.repeat(121) }, 'longName must be text of 1-120 characters'],
+    [{ isActive: 0 }, 'isActive must be true or false'],
+    [{ type: 'bus' }, 'type is not a route field'],
+    [{ geometry: null }, 'geometry is not a route field'],
+  ])('refuses %j', (change, message) => {
+    const result = checkRouteChange(change);
+    expect(!result.ok && result.errors).toEqual([message]);
+  });
+
+  it('refuses an empty change', () => {
+    expect(checkRouteChange({}).ok).toBe(false);
   });
 });
 

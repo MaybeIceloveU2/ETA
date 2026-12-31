@@ -46,6 +46,45 @@ const VEHICLE_RULES: Record<keyof VehicleFields, Rule> = {
 export function checkVehicle(body: unknown, partial: true): Checked<Partial<VehicleFields>>;
 export function checkVehicle(body: unknown, partial: false): Checked<VehicleFields>;
 export function checkVehicle(body: unknown, partial: boolean): Checked<Partial<VehicleFields>> {
+  const required = partial ? [] : ['label', 'plateNumber', 'capacity', 'trackerId'];
+  return checkFields(body, VEHICLE_RULES, required, 'vehicle');
+}
+
+/** What an admin may change on a route. The rest (stops, shape, type) comes from the GTFS feed. */
+export interface RouteFields {
+  shortName: string;
+  longName: string | null;
+  color: string | null;
+  isActive: boolean;
+}
+
+const orNull =
+  (rule: Rule): Rule =>
+  (v) =>
+    v === null ? null : rule(v);
+
+const ROUTE_RULES: Record<keyof RouteFields, Rule> = {
+  shortName: text(20),
+  longName: orNull(text(120)),
+  color: orNull(text(7, /^#[0-9a-fA-F]{6}$/, 'must look like #1a2b3c')),
+  isActive: VEHICLE_RULES.isActive,
+};
+
+/** Checks a change to a route: at least one field. null clears longName or color. */
+export function checkRouteChange(body: unknown): Checked<Partial<RouteFields>> {
+  return checkFields(body, ROUTE_RULES, [], 'route');
+}
+
+/**
+ * Runs `rules` over a JSON object: refuses unknown fields, names missing `required` ones, trims
+ * text. With no required fields it is a change, so it needs at least one field.
+ */
+function checkFields(
+  body: unknown,
+  rules: Record<string, Rule>,
+  required: string[],
+  noun: string,
+): Checked<Record<string, unknown>> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return { ok: false, errors: ['send a JSON object'] };
   }
@@ -54,19 +93,19 @@ export function checkVehicle(body: unknown, partial: boolean): Checked<Partial<V
   const value: Record<string, unknown> = {};
 
   for (const key of Object.keys(input)) {
-    if (!(key in VEHICLE_RULES)) errors.push(`${key} is not a vehicle field`);
+    if (!(key in rules)) errors.push(`${key} is not a ${noun} field`);
   }
-  for (const [key, rule] of Object.entries(VEHICLE_RULES)) {
+  for (const [key, rule] of Object.entries(rules)) {
     const v = input[key];
     if (v === undefined) {
-      if (!partial && key !== 'isActive') errors.push(`${key} is required`);
+      if (required.includes(key)) errors.push(`${key} is required`);
       continue;
     }
     const problem = rule(v);
     if (problem) errors.push(`${key} ${problem}`);
     else value[key] = typeof v === 'string' ? v.trim() : v;
   }
-  if (partial && errors.length === 0 && Object.keys(value).length === 0) {
+  if (!required.length && errors.length === 0 && Object.keys(value).length === 0) {
     errors.push('send at least one field to change');
   }
   return errors.length ? { ok: false, errors } : { ok: true, value };
