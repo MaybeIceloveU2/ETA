@@ -197,7 +197,7 @@ describe('Admin fleet management (e2e)', () => {
       .delete(`/api/admin/vehicles/${bus.id}`)
       .set('Cookie', admin)
       .expect(409);
-    expect(refused.body.message).toMatch(/Deactivate it instead/);
+    expect(refused.body.message).toMatch(/Switch it off instead/);
   });
 
   it('deletes a vehicle that never reported', async () => {

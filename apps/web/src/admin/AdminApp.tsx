@@ -1,5 +1,7 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppliedTheme, useThemeChoice } from '../lib/theme';
+import { adminRequester } from './adminApi';
+import { RoutesScreen } from './RoutesScreen';
 import {
   fetchSession,
   logIn,
@@ -8,6 +10,7 @@ import {
   OFFLINE_TEXT,
   type Session,
 } from './session';
+import { VehiclesScreen } from './VehiclesScreen';
 
 type State =
   | { status: 'checking' }
@@ -38,8 +41,11 @@ export function AdminApp() {
     setState({ status: 'signed-out' });
   };
 
+  // A 401 from an admin call: the session ended (expired, or logged out in another tab)
+  const expired = useCallback(() => setState({ status: 'signed-out' }), []);
+
   return (
-    <main className="admin">
+    <main className={state.status === 'signed-in' ? 'admin admin--wide' : 'admin'}>
       {state.status === 'checking' && <p className="admin__note">Checking your login…</p>}
       {state.status === 'offline' && (
         <div className="admin__card" role="alert">
@@ -52,7 +58,9 @@ export function AdminApp() {
       {state.status === 'signed-out' && (
         <LoginForm onSignedIn={(session) => setState({ status: 'signed-in', session })} />
       )}
-      {state.status === 'signed-in' && <SignedIn session={state.session} onSignOut={signOut} />}
+      {state.status === 'signed-in' && (
+        <SignedIn session={state.session} onSignOut={signOut} onExpired={expired} />
+      )}
     </main>
   );
 }
@@ -115,46 +123,102 @@ function LoginForm({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
   );
 }
 
-function SignedIn({ session, onSignOut }: { session: Session; onSignOut: () => Promise<void> }) {
+type View = 'vehicles' | 'routes';
+const viewFromHash = (): View => (window.location.hash === '#routes' ? 'routes' : 'vehicles');
+
+function SignedIn({
+  session,
+  onSignOut,
+  onExpired,
+}: {
+  session: Session;
+  onSignOut: () => Promise<void>;
+  onExpired: () => void;
+}) {
   const isAdmin = session.role === 'admin';
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>(viewFromHash);
+  const request = useMemo(() => adminRequester(onExpired), [onExpired]);
+
+  const show = (next: View) => {
+    window.history.replaceState(null, '', `#${next}`); // a reload keeps the screen
+    setView(next);
+  };
 
   const signOut = async () => {
     setLeaving(true);
     setError(null);
     try {
-      await onSignOut(); // unmounts this card on success
+      await onSignOut(); // unmounts this view on success
     } catch {
       setError(LOGOUT_FAILED_TEXT);
       setLeaving(false);
     }
   };
 
-  return (
-    <section className="admin__card" aria-labelledby="signed-in-title">
-      <header className="admin__sign">
-        <h1 id="signed-in-title">Fleet admin</h1>
-        <p>Logged in as {session.email}</p>
-      </header>
-      {isAdmin ? (
-        <p>Vehicle and route management will appear here.</p>
-      ) : (
+  const logOutButton = (
+    <button
+      type="button"
+      className="admin__button admin__button--quiet"
+      onClick={signOut}
+      disabled={leaving}
+    >
+      {leaving ? 'Logging out…' : 'Log out'}
+    </button>
+  );
+
+  if (!isAdmin) {
+    return (
+      <section className="admin__card" aria-labelledby="signed-in-title">
+        <header className="admin__sign">
+          <h1 id="signed-in-title">Fleet admin</h1>
+          <p>Logged in as {session.email}</p>
+        </header>
         <p role="alert">
           This account can't manage the fleet. Log out and log in with an admin account.
         </p>
-      )}
-      <p className="admin__error" role="alert">
+        <p className="admin__error" role="alert">
+          {error}
+        </p>
+        {logOutButton}
+      </section>
+    );
+  }
+
+  return (
+    <div className="admin__shell">
+      <header className="admin__sign admin__sign--bar">
+        <div>
+          <h1>Fleet admin</h1>
+          <p>Logged in as {session.email}</p>
+        </div>
+        {logOutButton}
+      </header>
+      <p className="admin__error admin__error--bar" role="alert">
         {error}
       </p>
-      <button
-        type="button"
-        className="admin__button admin__button--quiet"
-        onClick={signOut}
-        disabled={leaving}
-      >
-        {leaving ? 'Logging out…' : 'Log out'}
-      </button>
-    </section>
+      <nav className="admin__nav" aria-label="Admin screens">
+        {(['vehicles', 'routes'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            className="admin__nav-item"
+            aria-current={view === v ? 'page' : undefined}
+            onClick={() => show(v)}
+          >
+            {v === 'vehicles' ? 'Vehicles' : 'Routes'}
+          </button>
+        ))}
+        <a className="admin__nav-map" href="/">
+          Live map
+        </a>
+      </nav>
+      {view === 'vehicles' ? (
+        <VehiclesScreen request={request} />
+      ) : (
+        <RoutesScreen request={request} />
+      )}
+    </div>
   );
 }

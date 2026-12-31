@@ -95,7 +95,7 @@ export class AdminService {
       }
       if (code === '23503') {
         throw new ConflictException(
-          'This vehicle has trips or position history, so it cannot be deleted. Deactivate it instead.',
+          'This vehicle has trips or position history, so it cannot be deleted. Switch it off instead.',
         );
       }
       throw err;
