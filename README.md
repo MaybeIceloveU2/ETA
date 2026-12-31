@@ -7,7 +7,7 @@ stop, and how crowded it is.
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Status: week 4 of 8 — live map + ETA.** Simulated vehicles report GPS and passenger counts,
+> **Status: week 4 of 8 done — live map, ETA, crowding history.** Simulated vehicles report GPS and passenger counts,
 > the API pushes them over WebSocket, and the map shows them moving in real time. Click a stop to
 > see when the next vehicles arrive. See the [roadmap](#roadmap).
 
@@ -22,15 +22,15 @@ project. The original requirements and the changes I made to them are in
 
 ## Features
 
-|     | Feature                                           | Use case     | Status                   |
-| --- | ------------------------------------------------- | ------------ | ------------------------ |
-| 🗺️  | Live vehicle positions on a map                   | UC004        | ✅                       |
-| 📡  | Vehicle telemetry ingest (GPS + passenger count)  | UC005        | ✅                       |
-| ⏱️  | Estimated time of arrival per stop                | UC002        | ✅                       |
-| 👥  | Crowding indicator (seats / few seats / standing) | UC003        | ✅ live · history week 4 |
-| 🚌  | Admin: manage fleet                               | UC006        | week 5                   |
-| 🛤️  | Admin: manage routes & schedules (GTFS import)    | UC008        | ✅ import · UI week 5    |
-| 💬  | Passenger feedback + admin review                 | UC001, UC007 | week 6                   |
+|     | Feature                                           | Use case     | Status                |
+| --- | ------------------------------------------------- | ------------ | --------------------- |
+| 🗺️  | Live vehicle positions on a map                   | UC004        | ✅                    |
+| 📡  | Vehicle telemetry ingest (GPS + passenger count)  | UC005        | ✅                    |
+| ⏱️  | Estimated time of arrival per stop                | UC002        | ✅                    |
+| 👥  | Crowding indicator (seats / few seats / standing) | UC003        | ✅ live + history     |
+| 🚌  | Admin: manage fleet                               | UC006        | week 5                |
+| 🛤️  | Admin: manage routes & schedules (GTFS import)    | UC008        | ✅ import · UI week 5 |
+| 💬  | Passenger feedback + admin review                 | UC001, UC007 | week 6                |
 
 ## Architecture
 
@@ -140,18 +140,19 @@ for the full feed, and it can be re-run safely.
 
 ## API
 
-| Method & path                             | What it returns                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| `GET /health`                             | Status of the API, database, PostGIS and Redis                      |
-| `GET /api/routes`                         | Active routes with GeoJSON geometry                                 |
-| `GET /api/routes/:id`                     | One route with its ordered stops per direction                      |
-| `GET /api/stops`                          | Every stop on an active route                                       |
-| `GET /api/stops/nearest?lat=&lon=&limit=` | Closest stops with distance in metres (PostGIS KNN)                 |
-| `GET /api/stops/:id/arrivals?limit=`      | Next vehicles at a stop with ETA in seconds (limit 1–20, default 5) |
-| `GET /api/vehicles`                       | Fleet list                                                          |
-| `GET /api/vehicles/live`                  | Every vehicle on the road right now                                 |
-| `POST /api/telemetry`                     | One GPS + passenger-count reading. Needs the `x-device-key` header  |
-| WebSocket `/live`                         | `vehicles:snapshot` on connect, then `vehicle:update` per reading   |
+| Method & path                                   | What it returns                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /health`                                   | Status of the API, database, PostGIS and Redis                             |
+| `GET /api/routes`                               | Active routes with GeoJSON geometry                                        |
+| `GET /api/routes/:id`                           | One route with its ordered stops per direction                             |
+| `GET /api/stops`                                | Every stop on an active route                                              |
+| `GET /api/stops/nearest?lat=&lon=&limit=`       | Closest stops with distance in metres (PostGIS KNN)                        |
+| `GET /api/stops/:id/arrivals?limit=`            | Next vehicles at a stop with ETA in seconds (limit 1–20, default 5)        |
+| `GET /api/routes/:id/crowding?direction=&days=` | Usual occupancy per hour (Berlin time) over the last 1–90 days, default 28 |
+| `GET /api/vehicles`                             | Fleet list                                                                 |
+| `GET /api/vehicles/live`                        | Every vehicle on the road right now                                        |
+| `POST /api/telemetry`                           | One GPS + passenger-count reading. Needs the `x-device-key` header         |
+| WebSocket `/live`                               | `vehicles:snapshot` on connect, then `vehicle:update` per reading          |
 
 ## Scripts
 
@@ -210,7 +211,7 @@ Known limits:
 
 - [x] **Week 1** — monorepo, Docker, schema, GTFS import, seed, CI
 - [x] **Week 2–3** — simulator → telemetry ingest → live map over WebSocket
-- [ ] **Week 4** — ETA ✅ · crowding history
+- [x] **Week 4** — ETA + crowding history
 - [ ] **Week 5** — auth (role-based) + admin fleet/route management
 - [ ] **Week 6** — feedback flow
 - [ ] **Week 7** — integration tests, load test for the 5-second update target
