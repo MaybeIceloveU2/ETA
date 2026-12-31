@@ -23,5 +23,6 @@ origin. Environment variables (optional):
 | `components/StopSearch.tsx`   | Find a stop by name, for keyboard use without the map           |
 | `lib/motion.ts`               | Gliding between position updates                                |
 | `lib/format.ts`               | Wording, destination, badge contrast                            |
+| `lib/prefs.ts`                | Panel width and hidden list, kept between visits                |
 
 Crowding is shown three ways (ring colour, people icons, words) so it never relies on colour alone.

@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ArrivalsState, Connection } from '../api';
 import { destination, isSignalLost, movement, secondsAgo } from '../lib/format';
+import { readPref, writePref } from '../lib/prefs';
 import type { LiveVehicle, Route, Stop } from '../types';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
@@ -22,6 +24,9 @@ interface Props {
   expanded: boolean;
   onToggle: () => void;
 }
+
+const WIDE_SCREEN = '(min-width: 721px)';
+const savedWidth = Number(readPref('panel-width')); // 0 or NaN when nothing is saved
 
 const CONNECTION_TEXT: Record<Connection, string> = {
   connecting: 'Connecting',
@@ -46,6 +51,24 @@ export function VehiclePanel(props: Props) {
     expanded,
     onToggle,
   } = props;
+  const [collapsed, setCollapsed] = useState(() => readPref('panel-collapsed') === '1');
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => writePref('panel-collapsed', collapsed ? '1' : '0'), [collapsed]);
+
+  // Remember the width the user drags the panel to (CSS resize, wide screens only)
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(() => {
+      if (window.matchMedia(WIDE_SCREEN).matches) {
+        writePref('panel-width', String(Math.round(panel.offsetWidth)));
+      }
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
   const routeById = new Map(routes.map((r) => [r.id, r]));
   const selected = vehicles.find((v) => v.vehicleId === selectedId);
 
@@ -56,18 +79,39 @@ export function VehiclePanel(props: Props) {
   const unassigned = vehicles.filter((v) => !v.routeId || !routeById.has(v.routeId));
 
   return (
-    <aside className={`panel ${expanded ? 'is-expanded' : ''}`} aria-label="Vehicles">
-      <button className="panel__handle" onClick={onToggle} aria-expanded={expanded}>
-        <span className="visually-hidden">{expanded ? 'Collapse list' : 'Expand list'}</span>
+    <aside
+      ref={panelRef}
+      className={`panel ${expanded ? 'is-expanded' : ''} ${collapsed ? 'is-collapsed' : ''}`}
+      style={savedWidth > 0 ? ({ '--panel-width': `${savedWidth}px` } as CSSProperties) : undefined}
+      aria-label="Vehicles"
+    >
+      <button
+        className="panel__handle"
+        onClick={() => (collapsed ? setCollapsed(false) : onToggle())}
+        aria-expanded={expanded && !collapsed}
+      >
+        <span className="visually-hidden">
+          {expanded && !collapsed ? 'Collapse list' : 'Expand list'}
+        </span>
       </button>
 
       <header className="panel__header">
-        <h1 className="brand">
-          <span className="stop-sign" aria-hidden="true">
-            H
-          </span>
-          Potsdam Live
-        </h1>
+        <div className="panel__top">
+          <h1 className="brand">
+            <span className="stop-sign" aria-hidden="true">
+              H
+            </span>
+            Potsdam Live
+          </h1>
+          <button
+            className="panel__hide"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-expanded={!collapsed}
+            aria-controls="vehicle-list"
+          >
+            {collapsed ? 'Show list' : 'Hide list'}
+          </button>
+        </div>
         <p className={`status status--${connection}`} aria-live="polite">
           <span className="status__dot" aria-hidden="true" />
           <span>
@@ -126,7 +170,7 @@ export function VehiclePanel(props: Props) {
         </section>
       )}
 
-      <div className="panel__list">
+      <div className="panel__list" id="vehicle-list" hidden={collapsed}>
         {vehicles.length === 0 ? (
           <p className="empty">
             {connection === 'live'

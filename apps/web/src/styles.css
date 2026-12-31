@@ -112,10 +112,45 @@ button {
     0 1px 2px rgb(20 33 61 / 0.12),
     0 8px 28px rgb(20 33 61 / 0.14);
   overflow: hidden;
+  /* drag the bottom-right corner to change the width; saved by VehiclePanel */
+  resize: horizontal;
+  min-width: 18rem;
+  max-width: min(40rem, 70vw);
+}
+
+.panel.is-collapsed {
+  bottom: auto;
+  max-height: calc(100% - 1.5rem);
+}
+
+.panel.is-collapsed .panel__footer {
+  display: none;
 }
 
 .panel__handle {
   display: none;
+}
+
+.panel__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.panel__hide {
+  flex: none;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  font-size: var(--step--1);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.panel__hide:hover {
+  border-color: var(--ink-faint);
 }
 
 .panel__header {
@@ -583,8 +618,12 @@ button {
     left: 0;
     right: 0;
     bottom: 0;
-    width: auto;
     max-height: 42vh;
+    /* beats the inline width a desktop drag leaves behind */
+    width: auto !important;
+    min-width: 0;
+    max-width: none;
+    resize: none;
     border-radius: var(--radius-panel) var(--radius-panel) 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     transition: max-height 220ms ease;
@@ -592,6 +631,10 @@ button {
 
   .panel.is-expanded {
     max-height: 82vh;
+  }
+
+  .panel.is-collapsed {
+    bottom: 0;
   }
 
   .panel__handle {

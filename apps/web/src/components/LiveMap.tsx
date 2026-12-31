@@ -39,10 +39,13 @@ const CROWDING_COLOR: Record<CrowdingLevel, string> = {
 
 /** Space the panel covers: on the left on wide screens, at the bottom on phones (see styles.css). */
 function panelPadding() {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 };
+  const rect = document.querySelector('.panel')?.getBoundingClientRect();
+  if (!rect) return none;
   const phone = window.matchMedia('(max-width: 720px)').matches;
   return phone
-    ? { top: 0, right: 0, left: 0, bottom: Math.round(window.innerHeight * 0.42) }
-    : { top: 0, right: 0, bottom: 0, left: 23 * 16 + 12 };
+    ? { ...none, bottom: Math.max(0, Math.round(window.innerHeight - rect.top)) }
+    : { ...none, left: Math.round(rect.right) };
 }
 
 async function loadStyle(): Promise<string | StyleSpecification> {
@@ -131,6 +134,9 @@ export function LiveMap(props: Props) {
       const applyPadding = () => map!.setPadding(panelPadding());
       applyPadding();
       map.on('resize', applyPadding);
+      // The panel can be resized, hidden or (on phones) expanded
+      const panel = document.querySelector('.panel');
+      if (panel) new ResizeObserver(applyPadding).observe(panel);
 
       map.on('load', () => {
         const m = map!;
