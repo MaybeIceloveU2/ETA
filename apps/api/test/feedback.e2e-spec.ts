@@ -9,6 +9,7 @@ import { eq, like } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { setupApp } from '../src/app.setup.js';
 import { DRIZZLE, type Database } from '../src/db/database.module.js';
 import { feedback, stops } from '../src/db/schema.js';
 import { FEEDBACK_PER_HOUR, feedbackHourKey } from '../src/feedback/feedback.logic.js';
@@ -17,7 +18,11 @@ import { REDIS } from '../src/redis/redis.module.js';
 const MARK = `E2E-FB-${Date.now()}`;
 const ROUTE_ID = 'sample-96';
 // Supertest connects over loopback; Node reports it as IPv4 or IPv6 depending on the system
-const LOOPBACK_KEYS = ['feedback-addr:127.0.0.1', 'feedback-addr:0:0:0:0::/64'];
+const LOOPBACK_KEYS = [
+  'feedback-addr:127.0.0.1',
+  'feedback-addr:0:0:0:0::/64',
+  'feedback-addr:0:0:0::/48',
+];
 
 describe('Passenger feedback (e2e)', () => {
   let app: INestApplication;
@@ -32,7 +37,7 @@ describe('Passenger feedback (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api', { exclude: ['health'] });
+    setupApp(app);
     await app.listen(0);
     baseUrl = await app.getUrl();
     db = app.get(DRIZZLE);
@@ -98,6 +103,24 @@ describe('Passenger feedback (e2e)', () => {
       .type('form')
       .send({ category: 'bug', comment: comment('form') })
       .expect(415);
+  });
+
+  it('refuses a cross-site JSON post: the preflight gets no CORS approval', async () => {
+    const preflight = await request(baseUrl)
+      .options('/api/feedback')
+      .set('Origin', 'https://evil.example')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type');
+    expect(preflight.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('does not count a refused message against the hourly total', async () => {
+    const hourKey = feedbackHourKey(Date.now());
+    const before = Number((await redis.get(hourKey)) ?? 0);
+    await send({ category: 'bug', comment: comment('bad line'), routeId: 'no-such-line' }).expect(
+      400,
+    );
+    expect(Number((await redis.get(hourKey)) ?? 0)).toBe(before);
   });
 
   it('allows 5 messages per address in 10 minutes, then 429', async () => {

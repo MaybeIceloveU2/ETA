@@ -13,6 +13,8 @@ export const COMMENT_MAX = 1000;
 /** Per address bucket (IPv6 /64): enough for a real passenger, too few for a script. */
 export const FEEDBACK_PER_ADDRESS = 5;
 export const FEEDBACK_ADDRESS_WINDOW_S = 10 * 60;
+/** Per IPv6 /48, so one customer with 65,536 /64s cannot use up the hourly total alone. */
+export const FEEDBACK_PER_WIDE_PREFIX = 20;
 /** For everyone together, so many addresses at once still cannot fill the table. */
 export const FEEDBACK_PER_HOUR = 300;
 

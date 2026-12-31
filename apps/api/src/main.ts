@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { setupApp } from './app.setup.js';
 import { runMigrations } from './db/migrate.js';
 
 async function bootstrap() {
@@ -12,8 +13,7 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api', { exclude: ['health'] });
-  app.enableCors();
+  setupApp(app);
   app.enableShutdownHooks();
 
   const port = Number(process.env.PORT ?? 3000);
