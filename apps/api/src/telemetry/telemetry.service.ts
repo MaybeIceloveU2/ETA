@@ -114,6 +114,11 @@ export class TelemetryService {
       .sort((a, b) => a.label.localeCompare(b.label));
   }
 
+  /** Call after the fleet or routes change, so the next reading sees it at once, not up to 30 s later. */
+  invalidateLookups() {
+    this.loadedAt = 0;
+  }
+
   private async findDevice(trackerId: string): Promise<DeviceInfo | undefined> {
     await this.refreshLookups();
     if (!this.devices.has(trackerId)) await this.refreshLookups(true); // maybe added just now

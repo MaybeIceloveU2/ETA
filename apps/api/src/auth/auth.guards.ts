@@ -1,6 +1,7 @@
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
   UnsupportedMediaTypeException,
@@ -23,6 +24,16 @@ export class SessionGuard implements CanActivate {
     const user = await this.auth.sessionFor(readCookie(req.headers.cookie, SESSION_COOKIE));
     if (!user) throw new UnauthorizedException('Log in first');
     req.user = user;
+    return true;
+  }
+}
+
+/** Use after SessionGuard: lets only admins through (NFR2.1). */
+@Injectable()
+export class AdminGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const user = context.switchToHttp().getRequest<AuthedRequest>().user;
+    if (user?.role !== 'admin') throw new ForbiddenException('Admins only');
     return true;
   }
 }
