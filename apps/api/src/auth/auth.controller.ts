@@ -53,12 +53,9 @@ export class AuthController {
   @UseGuards(JsonBodyGuard)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token = readCookie(req.headers.cookie, SESSION_COOKIE);
-    try {
-      if (token) await this.auth.logout(token);
-    } finally {
-      // Clear the cookie even when Redis fails; the error still answers 500, so the page says so
-      res.clearCookie(SESSION_COOKIE, this.cookie);
-    }
+    if (token) await this.auth.logout(token);
+    // Only after the session is gone: if Redis fails, the cookie stays so "Try again" can end it
+    res.clearCookie(SESSION_COOKIE, this.cookie);
   }
 
   /** GET /api/auth/me — who is logged in */
