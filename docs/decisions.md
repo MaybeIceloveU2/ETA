@@ -131,3 +131,27 @@ raced. Switching off also clears the telemetry fleet cache, so the tracker is re
 next reading.
 
 **Trade-off:** switched-off vehicles stay in the table and in the admin list.
+
+## ADR-013: Anonymous feedback with limits in Redis
+
+**Decision:** anyone can send feedback without an account. The API stores the category, the
+message, an optional line and stop, the status and two times, and no IP address. Redis counts
+messages per address (IPv6: per /64) and per IPv6 /48 in a 10-minute window, and all messages per
+clock hour. CORS is closed unless `CORS_ORIGINS` names the web app.
+
+**Why:**
+
+- Passengers have no accounts, and asking for an email brings GDPR duties (consent, deletion,
+  storage limits) for a form that gives no reply anyway.
+- An open form gets filled by bots. A counter in Redis, which is already there, stops that without
+  a CAPTCHA service or a worse form. The address lives only in the counter key and is gone when
+  the window ends.
+- The /48 count stops one IPv6 network from cycling through its /64s; the hourly cap stops a
+  botnet from filling the table.
+- With CORS closed, another website cannot make a visitor's browser post feedback in their name.
+- The line and stop are foreign keys with `on delete set null`, so an unknown id is refused in the
+  same insert (no extra SELECT, no race) and deleting a line later keeps the message.
+
+**Trade-off:** behind a reverse proxy the per-address limit needs `trust proxy` (week 8). Whoever
+fills the hourly cap blocks everyone else until the hour ends, which is the price of keeping the
+table small. Passengers cannot get an answer.

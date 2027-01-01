@@ -7,6 +7,10 @@ account. An admin sees the feedback and moves it from open to resolved.
 stop; `/api/admin/feedback` lists and updates it behind the week 5 guards; the passenger map has a
 "Send feedback" form and the admin a Feedback tab; e2e tests prove the rules.
 
+**Status: done** (branch `feat/feedback`: the 6 planned commits plus one security fix after
+review). What was built and its known limits are in the README, section "Passenger feedback", and
+in ADR-013.
+
 Baseline on 2026-12-31, `main` at `acc92fb`: 183 unit tests (api 129, simulator 13, web 41) and
 46 e2e tests pass.
 
