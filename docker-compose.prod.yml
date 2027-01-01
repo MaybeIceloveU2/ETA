@@ -1,0 +1,109 @@
+# Production: one server, Caddy in front. Secrets come from .env next to this file (never in git):
+#   DOMAIN, POSTGRES_PASSWORD, DEVICE_API_KEY, ADMIN_EMAIL, ADMIN_PASSWORD (see .env.example).
+# Start:      docker compose -f docker-compose.prod.yml up -d --build
+# Load data:  docker compose -f docker-compose.prod.yml run --rm tools npm run gtfs:import
+#             docker compose -f docker-compose.prod.yml run --rm tools npm run db:seed
+# Only Caddy publishes ports; the database, Redis and the API are reachable only inside Docker.
+name: transit
+
+x-database-url: &database-url postgresql://transit:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/transit
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: transit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: transit
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U transit -d transit']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: *database-url
+      REDIS_URL: redis://redis:6379
+      PORT: 3000
+      RUN_MIGRATIONS: 'true'
+      # Caddy is the one proxy in front: read the visitor's address from X-Forwarded-For
+      TRUST_PROXY: 1
+      DEVICE_API_KEY: ${DEVICE_API_KEY:?set DEVICE_API_KEY in .env}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/health']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Simulated vehicles, so the live map always moves. Exits until the data is loaded; Docker
+  # restarts it.
+  simulator:
+    build:
+      context: .
+      dockerfile: apps/simulator/Dockerfile
+    environment:
+      API_URL: http://api:3000
+      DEVICE_API_KEY: ${DEVICE_API_KEY:?set DEVICE_API_KEY in .env}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # One-off data loading; never starts with `up`
+  tools:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: tools
+    environment:
+      DATABASE_URL: *database-url
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  caddy-data: # HTTPS certificates: keep them, or Let's Encrypt limits new ones
+  caddy-config:
