@@ -64,7 +64,7 @@ Baseline on 2027-01-01, `main` at `9e06dd9`: 222 unit tests (api 161, simulator 
 3. Start the viewer workers; each opens its share of Socket.IO connections to `/live`
    (`transports: ['websocket']`) over 5 s and records, per `vehicle:update` of a test vehicle, the
    two delays.
-4. Start the vehicles, each at a random offset inside the interval so they do not all send in the
+4. Start the vehicles, spread evenly over one interval so they do not all send in the
    same millisecond; measure POST response time and status.
 5. After warm-up + duration: stop sending, wait 5 s for late messages, collect the workers'
    numbers, count missing messages (readings accepted as live × viewers − messages received).
