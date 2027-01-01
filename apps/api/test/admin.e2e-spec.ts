@@ -11,7 +11,7 @@ import type { Redis } from 'ioredis';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { DRIZZLE, type Database } from '../src/db/database.module.js';
-import { gpsLogs, routes, users, vehicles } from '../src/db/schema.js';
+import { feedback, gpsLogs, routes, stops, users, vehicles } from '../src/db/schema.js';
 import { REDIS } from '../src/redis/redis.module.js';
 
 const DEVICE_KEY = 'e2e-device-key';
@@ -86,6 +86,7 @@ describe('Admin fleet management (e2e)', () => {
         await db.delete(gpsLogs).where(inArray(gpsLogs.vehicleId, ids));
         await db.delete(vehicles).where(inArray(vehicles.id, ids));
       }
+      await db.delete(feedback).where(like(feedback.comment, `${PREFIX}%`));
       await db.delete(routes).where(eq(routes.id, ROUTE_ID));
       await db.delete(users).where(inArray(users.email, [ADMIN, PASSENGER]));
     }
@@ -99,6 +100,8 @@ describe('Admin fleet management (e2e)', () => {
     ['delete', `/api/admin/vehicles/${UNKNOWN_ID}`],
     ['get', '/api/admin/routes'],
     ['patch', `/api/admin/routes/${ROUTE_ID}`, { isActive: false }],
+    ['get', '/api/admin/feedback'],
+    ['patch', `/api/admin/feedback/${UNKNOWN_ID}`, { status: 'resolved' }],
   ];
 
   it.each(ROUTES)(
@@ -270,5 +273,92 @@ describe('Admin fleet management (e2e)', () => {
       .set('Cookie', admin)
       .send({ isActive: false })
       .expect(404);
+  });
+
+  describe('feedback review (FR8)', () => {
+    // Three messages on our own test line, all at the same moment, so paging must use the id too
+    const SAME_MOMENT = new Date('2026-01-01T12:00:00.123Z');
+    let ids: string[];
+    let stop: { id: string; name: string };
+
+    beforeAll(async () => {
+      [stop] = await db.select({ id: stops.id, name: stops.name }).from(stops).limit(1);
+      const rows = await db
+        .insert(feedback)
+        .values(
+          [0, 1, 2].map((n) => ({
+            category: 'service' as const,
+            comment: `${PREFIX} feedback ${n}`,
+            routeId: ROUTE_ID,
+            stopId: n === 0 ? stop.id : null,
+            createdAt: SAME_MOMENT,
+            updatedAt: SAME_MOMENT,
+          })),
+        )
+        .returning({ id: feedback.id });
+      ids = rows.map((r) => r.id);
+    });
+
+    const list = (query: string) => api().get(`/api/admin/feedback?${query}`).set('Cookie', admin);
+
+    it('lists feedback for a line with its number and the stop name', async () => {
+      const [route] = await db
+        .select({ shortName: routes.shortName })
+        .from(routes)
+        .where(eq(routes.id, ROUTE_ID)); // an earlier test renames it
+      const res = await list(`routeId=${ROUTE_ID}`).expect(200);
+      expect(res.body.items).toHaveLength(3);
+      expect(res.body.nextBefore).toBeNull();
+      expect(res.body.items.find((f: { id: string }) => f.id === ids[0])).toMatchObject({
+        category: 'service',
+        status: 'open',
+        routeId: ROUTE_ID,
+        routeShortName: route.shortName,
+        stopId: stop.id,
+        stopName: stop.name,
+      });
+    });
+
+    it('pages through rows that share a timestamp without skipping or repeating any', async () => {
+      const first = await list(`routeId=${ROUTE_ID}&limit=2`).expect(200);
+      expect(first.body.items).toHaveLength(2);
+      expect(first.body.nextBefore).toEqual(expect.any(String));
+      const second = await list(
+        `routeId=${ROUTE_ID}&limit=2&before=${first.body.nextBefore}`,
+      ).expect(200);
+      expect(second.body.items).toHaveLength(1);
+      expect(second.body.nextBefore).toBeNull();
+      const seen = [...first.body.items, ...second.body.items].map((f: { id: string }) => f.id);
+      expect(seen.sort()).toEqual([...ids].sort());
+    });
+
+    it('moves a message to in review, sets updated_at, and the status filter follows', async () => {
+      const res = await api()
+        .patch(`/api/admin/feedback/${ids[1]}`)
+        .set('Cookie', admin)
+        .send({ status: 'in_review' })
+        .expect(200);
+      expect(res.body).toMatchObject({ id: ids[1], status: 'in_review' });
+      expect(new Date(res.body.updatedAt).getTime()).toBeGreaterThan(SAME_MOMENT.getTime());
+
+      const inReview = await list(`routeId=${ROUTE_ID}&status=in_review`).expect(200);
+      expect(inReview.body.items.map((f: { id: string }) => f.id)).toEqual([ids[1]]);
+      const open = await list(`routeId=${ROUTE_ID}&status=open`).expect(200);
+      expect(open.body.items).toHaveLength(2);
+    });
+
+    it('refuses a bad status (400), an unknown id (404) and a bad query (400)', async () => {
+      const patch = (id: string, body: object) =>
+        api().patch(`/api/admin/feedback/${id}`).set('Cookie', admin).send(body);
+      await patch(ids[0], { status: 'closed' }).expect(400);
+      await patch(ids[0], { status: 'open', comment: 'rewritten' }).expect(400);
+      await patch(UNKNOWN_ID, { status: 'resolved' }).expect(404);
+      await patch('not-a-uuid', { status: 'resolved' }).expect(400);
+      const bad = await list('status=done&before=xyz').expect(400);
+      expect(bad.body.message).toEqual([
+        'status must be one of open, in_review, resolved',
+        'before must be a nextBefore value from an earlier page',
+      ]);
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import type { FeedbackPayload } from './lib/feedback';
 import type { ArrivalsResponse, CrowdingHistory, LiveVehicle, Route, Stop } from './types';
 
 /** Empty in dev (Vite proxies to the API); set VITE_API_URL when the API is on another origin. */
@@ -9,6 +10,19 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, { signal });
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return (await response.json()) as T;
+}
+
+export type SendResult = { ok: true } | { ok: false; status: number; body: unknown };
+
+/** POST /api/feedback. Throws only when the server cannot be reached. */
+export async function postFeedback(payload: FeedbackPayload): Promise<SendResult> {
+  const response = await fetch(`${API_URL}/api/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (response.ok) return { ok: true };
+  return { ok: false, status: response.status, body: await response.json().catch(() => null) };
 }
 
 export interface Network {

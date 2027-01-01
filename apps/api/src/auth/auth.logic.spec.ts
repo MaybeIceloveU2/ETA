@@ -76,6 +76,12 @@ describe('addressBucket', () => {
     expect(addressBucket(ip)).toBe(bucket);
   });
 
+  it('can cut IPv6 to a /48, and leaves IPv4 alone', () => {
+    expect(addressBucket('2001:db8:85a3:1234:5678::1', 48)).toBe('2001:db8:85a3::/48');
+    expect(addressBucket('2001:db8::1', 48)).toBe('2001:db8:0::/48');
+    expect(addressBucket('::ffff:10.0.0.7', 48)).toBe('10.0.0.7');
+  });
+
   it('puts every address of one /64 in the same bucket', () => {
     expect(addressBucket('2001:db8:1:2:aaaa::1')).toBe(addressBucket('2001:db8:1:2:ffff:1:2:3'));
     expect(addressBucket('2001:db8:1:3::1')).not.toBe(addressBucket('2001:db8:1:2::1'));

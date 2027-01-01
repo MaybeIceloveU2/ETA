@@ -7,9 +7,10 @@ stop, and how crowded it is.
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Status: week 5 of 8 done — live map, ETA, crowding history, admin.** Simulated vehicles report GPS and passenger counts,
+> **Status: week 6 of 8 done — live map, ETA, crowding history, admin, feedback.** Simulated vehicles report GPS and passenger counts,
 > the API pushes them over WebSocket, and the map shows them moving in real time. Click a stop to
-> see when the next vehicles arrive. Admins log in at `/admin/` to manage the fleet and the lines.
+> see when the next vehicles arrive. Passengers can send feedback from the map. Admins log in at
+> `/admin/` to manage the fleet and the lines and to review feedback.
 > See the [roadmap](#roadmap).
 
 ![Live map: routes in line colours, stops as Haltestelle signs, vehicles with crowding rings and a list grouped by line](docs/images/live-map.png)
@@ -31,7 +32,7 @@ project. The original requirements and the changes I made to them are in
 | 👥  | Crowding indicator (seats / few seats / standing) | UC003        | ✅ live + history            |
 | 🚌  | Admin: manage fleet                               | UC006        | ✅                           |
 | 🛤️  | Admin: manage routes & schedules (GTFS import)    | UC008        | ✅ routes · timetables later |
-| 💬  | Passenger feedback + admin review                 | UC001, UC007 | week 6                       |
+| 💬  | Passenger feedback + admin review                 | UC001, UC007 | ✅                           |
 
 ## Architecture
 
@@ -165,9 +166,12 @@ for the full feed, and it can be re-run safely.
 | `DELETE /api/admin/vehicles/:id`                | Admin: only a vehicle that never reported; otherwise 409                   |
 | `GET /api/admin/routes`                         | Admin: every route, also hidden ones                                       |
 | `PATCH /api/admin/routes/:id`                   | Admin: `shortName`, `longName`, `color`, `isActive`                        |
+| `POST /api/feedback`                            | Anyone: `{ category, comment, routeId?, stopId? }`; 201; 429 when too many |
+| `GET /api/admin/feedback?status=&routeId=`      | Admin: newest first, up to 100; `before=` cursor gives the next page       |
+| `PATCH /api/admin/feedback/:id` `{ status }`    | Admin: `open`, `in_review` or `resolved`; 404 unknown id                   |
 
-Every `/api/admin` endpoint answers 401 without a session and 403 for a non-admin account. POST and
-PATCH must send JSON (415 otherwise).
+Every `/api/admin` endpoint answers 401 without a session and 403 for a non-admin account. Its POST
+and PATCH requests, and `POST /api/feedback`, must send JSON (415 otherwise).
 | WebSocket `/live` | `vehicles:snapshot` on connect, then `vehicle:update` per reading |
 
 ## Scripts
@@ -191,7 +195,7 @@ PATCH must send JSON (415 otherwise).
 ```
 apps/
   api/          NestJS API: src/db, src/network, src/telemetry, src/eta, src/gtfs, src/auth,
-                src/admin, test/ (e2e), drizzle/
+                src/admin, src/feedback, test/ (e2e), drizzle/
   web/          Passenger map (React + MapLibre) and the admin at /admin/ (src/admin)
   simulator/    Virtual vehicles: driving model, passengers, telemetry client
 data/
@@ -250,13 +254,35 @@ Known limits:
 - A hidden line can still appear on a stop's arrival board while a vehicle reports on it.
 - Timetables are not stored yet, so FR7's "schedules" part is open.
 
+## Passenger feedback
+
+The **Feedback** button in the vehicle panel opens a short form: a category, a message of 3–1000
+characters, and, if a vehicle or stop is selected, a tick box to attach its line or stop. Nobody
+logs in and no name or email is asked, so nothing personal is stored; the database also keeps no IP
+address. Admins read the messages in the **Feedback** tab of `/admin/`, filter by status and line,
+and move each one between open, in review and resolved. Why anonymous, and how spam is held off, is
+in [ADR-013](docs/decisions.md#adr-013-anonymous-feedback-with-limits-in-redis).
+
+- 5 messages per address (IPv6: per /64) and 20 per IPv6 /48 in 10 minutes, and 300 per hour for
+  everyone together; then 429. A message with bad fields is refused before it is counted.
+- The browser may only call the API from another site when `CORS_ORIGINS` names it. Empty (the
+  default) allows none, so another website cannot post feedback in a visitor's name.
+
+Known limits:
+
+- The API does not trust a reverse proxy yet (`trust proxy`, week 8). Behind one, every passenger
+  shares the proxy's address, so the 5-per-address limit acts like one limit for everyone.
+- Someone who fills the 300 per hour blocks other passengers until the hour ends.
+- Passengers get no answer, and messages are never deleted automatically.
+- The admin list does not refresh by itself when new feedback arrives.
+
 ## Roadmap
 
 - [x] **Week 1** — monorepo, Docker, schema, GTFS import, seed, CI
 - [x] **Week 2–3** — simulator → telemetry ingest → live map over WebSocket
 - [x] **Week 4** — ETA + crowding history
 - [x] **Week 5** — auth (role-based) + admin fleet/route management
-- [ ] **Week 6** — feedback flow
+- [x] **Week 6** — feedback flow
 - [ ] **Week 7** — integration tests, load test for the 5-second update target
 - [ ] **Week 8** — deploy, demo GIF, write-up
 
@@ -265,7 +291,8 @@ Known limits:
 - [Requirements & changes from the original SRS](docs/requirements.md)
 - [Data model](docs/data-model.md)
 - [Architecture decisions](docs/decisions.md)
-- Plans: [week 4 (ETA)](docs/eta-week4-plan.md), [week 5 (admin)](docs/week5-plan.md)
+- Plans: [week 4 (ETA)](docs/eta-week4-plan.md), [week 5 (admin)](docs/week5-plan.md),
+  [week 6 (feedback)](docs/week6-plan.md)
 
 ## License
 

@@ -16,14 +16,14 @@ them.
 
 | ID  | Requirement                                             | Use case | Status                                            |
 | --- | ------------------------------------------------------- | -------- | ------------------------------------------------- |
-| FR1 | Passengers can submit feedback about the service        | UC001    | planned (week 6)                                  |
+| FR1 | Passengers can submit feedback about the service        | UC001    | ✅ week 6 (anonymous, optional line and stop)     |
 | FR2 | Show ETA of vehicles for a selected stop                | UC002    | ✅ week 4                                         |
 | FR3 | Show crowding level of each vehicle in real time        | UC003    | ✅ live (map + panel) + usual per hour            |
 | FR4 | Show real-time vehicle locations on a map               | UC004    | ✅ week 2–3                                       |
 | FR5 | Receive and process GPS + passenger count from vehicles | UC005    | ✅ week 2                                         |
 | FR6 | Admin can add / edit / delete vehicles                  | UC006    | ✅ week 5 (delete only without history)           |
 | FR7 | Admin can define and modify routes and schedules        | UC008    | routes ✅ (GTFS import + admin) · schedules later |
-| FR8 | Admin can view and update the status of feedback        | UC007    | planned (week 6)                                  |
+| FR8 | Admin can view and update the status of feedback        | UC007    | ✅ week 6                                         |
 
 ## Non-functional requirements
 

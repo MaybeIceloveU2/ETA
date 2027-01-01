@@ -6,6 +6,7 @@ import type { ThemeChoice } from '../lib/theme';
 import type { WeatherState } from '../lib/weather';
 import type { LiveVehicle, Route, Stop } from '../types';
 import { CrowdingHistory } from './CrowdingHistory';
+import { FeedbackForm } from './FeedbackForm';
 import { LineBadge } from './LineBadge';
 import { Occupancy } from './Occupancy';
 import { StopArrivals } from './StopArrivals';
@@ -61,6 +62,7 @@ export function VehiclePanel(props: Props) {
     weather,
   } = props;
   const [collapsed, setCollapsed] = useState(() => readPref('panel-collapsed') === '1');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => writePref('panel-collapsed', collapsed ? '1' : '0'), [collapsed]);
@@ -112,14 +114,28 @@ export function VehiclePanel(props: Props) {
             </span>
             Potsdam Live
           </h1>
-          <button
-            className="panel__hide"
-            onClick={() => setCollapsed((c) => !c)}
-            aria-expanded={!collapsed}
-            aria-controls="vehicle-list"
-          >
-            {collapsed ? 'Show list' : 'Hide list'}
-          </button>
+          <div className="panel__actions">
+            <button
+              className="panel__hide"
+              onClick={() => {
+                if (feedbackOpen) return setFeedbackOpen(false);
+                setFeedbackOpen(true);
+                setCollapsed(false);
+                if (!expanded) onToggle(); // give the form room on a phone
+              }}
+              aria-pressed={feedbackOpen}
+            >
+              Feedback
+            </button>
+            <button
+              className="panel__hide"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-expanded={!collapsed}
+              aria-controls="vehicle-list"
+            >
+              {collapsed ? 'Show list' : 'Hide list'}
+            </button>
+          </div>
         </div>
         <div className="panel__status-row">
           <p className={`status status--${connection}`} aria-live="polite">
@@ -194,7 +210,16 @@ export function VehiclePanel(props: Props) {
         </section>
       )}
 
-      <div className="panel__list" id="vehicle-list" hidden={collapsed}>
+      {feedbackOpen && (
+        <FeedbackForm
+          route={selected?.routeId ? routeById.get(selected.routeId) : undefined}
+          stop={selectedStop}
+          hidden={collapsed}
+          onClose={() => setFeedbackOpen(false)}
+        />
+      )}
+
+      <div className="panel__list" id="vehicle-list" hidden={collapsed || feedbackOpen}>
         {vehicles.length === 0 ? (
           <p className="empty">
             {connection === 'live'

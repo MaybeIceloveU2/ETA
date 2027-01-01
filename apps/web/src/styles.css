@@ -703,6 +703,178 @@ button {
   grid-area: occ;
 }
 
+/* ---------- passenger feedback: takes the place of the vehicle list ---------- */
+
+.panel__actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.panel__hide[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--ink-faint);
+}
+
+.feedback {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.feedback[hidden] {
+  display: none;
+}
+
+.feedback__title {
+  margin: 0;
+  font-family: var(--font-sign);
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+
+.feedback__note {
+  margin: 0.35rem 0 1rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  max-width: 36ch;
+}
+
+.feedback fieldset {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.feedback legend,
+.feedback__label {
+  display: block;
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.feedback__choices {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.feedback__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.feedback__choice:hover {
+  background: var(--hover);
+}
+
+.feedback__choice:has(input:checked) {
+  background: var(--selected);
+  border-color: var(--ink-faint);
+}
+
+.feedback__choice input,
+.feedback__about input {
+  margin: 0.2rem 0 0;
+  accent-color: var(--ink);
+}
+
+.feedback__choice-label {
+  display: block;
+}
+
+.feedback__choice-hint {
+  display: block;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.feedback__about label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.feedback__comment {
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--ground);
+  font: inherit;
+  color: var(--ink);
+  resize: vertical;
+}
+
+.feedback__comment:focus {
+  background: var(--paper);
+  border-color: var(--ink-faint);
+}
+
+.feedback__count {
+  margin: 0.25rem 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.feedback__error {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid var(--high);
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.feedback__done {
+  margin: 0 0 1rem;
+  font-size: var(--step-1);
+}
+
+.feedback__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.feedback__primary,
+.feedback__secondary {
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feedback__primary {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.feedback__primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.feedback__secondary {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.feedback__secondary:hover {
+  border-color: var(--ink-faint);
+}
+
 .panel__footer {
   padding: 0.6rem 1.25rem 0.75rem;
   border-top: 1px solid var(--rule);

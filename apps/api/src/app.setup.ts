@@ -1,0 +1,20 @@
+import type { INestApplication } from '@nestjs/common';
+
+/** Origins allowed to call the API from a browser, from CORS_ORIGINS (comma-separated). */
+export const parseOrigins = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+/**
+ * Shared by main.ts and the e2e tests. CORS is off unless CORS_ORIGINS names the web app's
+ * origin: with an open CORS policy any website could make its visitors' browsers post JSON here
+ * (feedback from thousands of addresses at once). The web app does not need it in dev, where Vite
+ * proxies /api on the same origin.
+ */
+export function setupApp(app: INestApplication) {
+  app.setGlobalPrefix('api', { exclude: ['health'] });
+  const origins = parseOrigins(process.env.CORS_ORIGINS);
+  if (origins.length) app.enableCors({ origin: origins });
+}

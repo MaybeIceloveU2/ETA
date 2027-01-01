@@ -26,6 +26,8 @@ The admin always calls the API on its own origin: the session cookie is `SameSit
 | `components/StopArrivals.tsx`    | Departure board for a selected stop (UC002)                     |
 | `components/CrowdingHistory.tsx` | How full the selected vehicle's line usually is, per hour       |
 | `components/StopSearch.tsx`      | Find a stop by name, for keyboard use without the map           |
+| `components/FeedbackForm.tsx`    | Anonymous feedback (UC001), with the selected line or stop      |
+| `lib/feedback.ts`                | Feedback checks, request body and error wording                 |
 | `lib/motion.ts`                  | Gliding between position updates                                |
 | `lib/format.ts`                  | Wording, destination, badge contrast                            |
 | `lib/prefs.ts`                   | Panel width and hidden list, kept between visits                |
@@ -35,6 +37,7 @@ The admin always calls the API on its own origin: the session cookie is `SameSit
 | `admin/session.ts`               | `/api/auth` calls and login error wording                       |
 | `admin/VehiclesScreen.tsx`       | Fleet list, add, edit, switch off and on, delete                |
 | `admin/RoutesScreen.tsx`         | Line names, colour, shown or hidden for passengers              |
+| `admin/FeedbackScreen.tsx`       | Passenger feedback: filter by status and line, change status    |
 | `admin/adminApi.ts`              | `/api/admin` calls, field names in the forms' words             |
 
 Crowding is shown three ways (ring colour, people icons, words) so it never relies on colour alone.

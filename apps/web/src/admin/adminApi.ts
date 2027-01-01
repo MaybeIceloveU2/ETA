@@ -1,4 +1,5 @@
-/** Calls to /api/admin (FR6, FR7) and the small conversions the screens need. */
+/** Calls to /api/admin (FR6-FR8) and the small conversions the screens need. */
+import { CATEGORY_CHOICES, type FeedbackCategory } from '../lib/feedback';
 import { FALLBACK_ROUTE_COLOR } from '../lib/format';
 import type { RouteType } from '../types';
 import { OFFLINE_TEXT } from './session';
@@ -142,3 +143,58 @@ export function routePayload(d: RouteDraft, route: AdminRoute) {
     ...(d.color.toLowerCase() !== shownColor(route) ? { color: d.color } : {}),
   };
 }
+
+// ---------- feedback review (FR8) ----------
+
+export type FeedbackStatus = 'open' | 'in_review' | 'resolved';
+
+export const FEEDBACK_STATUSES: { value: FeedbackStatus; label: string }[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'in_review', label: 'In review' },
+  { value: 'resolved', label: 'Resolved' },
+];
+
+export interface AdminFeedback {
+  id: string;
+  category: FeedbackCategory;
+  comment: string;
+  status: FeedbackStatus;
+  createdAt: string;
+  updatedAt: string;
+  routeId: string | null;
+  routeShortName: string | null;
+  stopId: string | null;
+  stopName: string | null;
+}
+
+export interface FeedbackPage {
+  items: AdminFeedback[];
+  nextBefore: string | null;
+}
+
+export interface FeedbackFilters {
+  status: FeedbackStatus | '';
+  routeId: string;
+}
+
+/** The list path for the filters; empty filters are left out. `before` asks for the next page. */
+export function feedbackPath(filters: FeedbackFilters, before?: string | null): string {
+  const query = new URLSearchParams();
+  if (filters.status) query.set('status', filters.status);
+  if (filters.routeId) query.set('routeId', filters.routeId);
+  if (before) query.set('before', before);
+  const text = query.toString();
+  return text ? `feedback?${text}` : 'feedback';
+}
+
+/** The words the passenger picked, so admin and passenger name categories the same way. */
+export const categoryWords = (category: FeedbackCategory) =>
+  CATEGORY_CHOICES.find((c) => c.value === category)?.label ?? category;
+
+/** "31 Dec 2026, 18:04" in Potsdam time, whatever the admin's own time zone. */
+export const feedbackTime = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Europe/Berlin',
+  }).format(new Date(iso));

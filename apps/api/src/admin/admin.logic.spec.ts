@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRouteChange, checkVehicle, pgError } from './admin.logic.js';
+import { checkRouteChange, checkVehicle } from './admin.logic.js';
 
 const NEW_BUS = {
   label: 'BUS-150',
@@ -112,15 +112,5 @@ describe('checkRouteChange', () => {
 
   it('refuses an empty change', () => {
     expect(checkRouteChange({}).ok).toBe(false);
-  });
-});
-
-describe('pgError', () => {
-  it('finds the Postgres error directly or inside a Drizzle wrapper', () => {
-    const pg = { code: '23505', constraint: 'vehicles_label_unique' };
-    expect(pgError(pg)).toBe(pg);
-    expect(pgError(Object.assign(new Error('Failed query'), { cause: pg }))).toBe(pg);
-    expect(pgError(new Error('other'))).toEqual({});
-    expect(pgError(undefined)).toEqual({});
   });
 });

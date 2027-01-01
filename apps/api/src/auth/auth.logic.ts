@@ -67,9 +67,10 @@ export const sessionKey = (token: string) =>
 /**
  * The part of a client address one person controls. IPv4 as is (also when Node reports it as
  * `::ffff:1.2.3.4`); IPv6 cut to its /64, because one home connection gets a whole /64 and could
- * otherwise take a new address for every guess.
+ * otherwise take a new address for every guess. `prefix: 48` gives the wider block a provider often
+ * delegates to one customer (65,536 /64s); IPv4 stays as is either way.
  */
-export function addressBucket(ip: string): string {
+export function addressBucket(ip: string, prefix: 64 | 48 = 64): string {
   const v4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
   if (v4) return v4[1];
   if (!ip.includes(':')) return ip;
@@ -78,8 +79,10 @@ export function addressBucket(ip: string): string {
   const left = head ? head.split(':') : [];
   const right = address.includes('::') && tail ? tail.split(':') : [];
   const zeros = Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0');
-  const groups = [...left, ...zeros, ...right].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, ''));
-  return `${groups.join(':')}::/64`;
+  const groups = [...left, ...zeros, ...right]
+    .slice(0, prefix / 16)
+    .map((g) => g.replace(/^0+(?=.)/, ''));
+  return `${groups.join(':')}::/${prefix}`;
 }
 
 /**
