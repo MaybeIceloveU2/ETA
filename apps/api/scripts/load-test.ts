@@ -11,6 +11,7 @@
  * Design and pass rule: docs/week7-plan.md.
  */
 import 'dotenv/config';
+import http from 'node:http';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -96,8 +97,15 @@ const pool = new pg.Pool({ connectionString: databaseUrl });
 const db = drizzle(pool);
 const redis = new Redis(redisUrl, { maxRetriesPerRequest: 2 });
 const abort = new AbortController();
+let crashed = false;
 // `on`, not `once`: tsx passes Ctrl-C on, so it arrives twice, and a second default SIGINT would
 // kill the script before cleanup has removed the test vehicles
+// Any unexpected throw must still end in cleanup, or the test vehicles stay in the database
+process.on('uncaughtException', (err) => {
+  console.error(`load test crashed: ${err.message}`);
+  crashed = true;
+  abort.abort();
+});
 process.on('SIGINT', () => {
   if (abort.signal.aborted) return;
   console.log('\nStopping and cleaning up…');
@@ -186,6 +194,39 @@ function clamp(v: number, min: number, max: number) {
   return Math.min(Math.max(v, min), max);
 }
 
+// node:http, not fetch: under load the server closes idle keep-alive connections, and Node 24's
+// fetch (undici) then threw an uncaught `setTypeOfService EINVAL` on macOS instead of failing the
+// request. Here such a reset is an 'error' event and counts as a failed POST.
+const agent = new http.Agent({ keepAlive: true });
+
+function postReading(body: string): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      new URL('/api/telemetry', apiUrl),
+      {
+        method: 'POST',
+        agent,
+        timeout: POST_TIMEOUT_MS,
+        headers: {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(body),
+          [DEVICE_KEY_HEADER]: deviceKey,
+        },
+      },
+      (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => (text += chunk));
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, text }));
+        res.on('error', reject);
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 async function send(v: TestVehicle) {
   const sentAt = Date.now();
   const counted = sentAt >= windowStart && sentAt < windowEnd;
@@ -207,15 +248,9 @@ async function send(v: TestVehicle) {
   let ok = false;
   let live = false;
   try {
-    const res = await fetch(`${apiUrl}/api/telemetry`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: deviceKey },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
-    });
+    const res = await postReading(JSON.stringify(body));
     ok = res.status === 202;
-    if (ok) live = ((await res.json()) as { live: boolean }).live;
-    else await res.text();
+    if (ok) live = (JSON.parse(res.text) as { live: boolean }).live;
   } catch {
     // timeout or refused connection: counted as a failed POST below
   }
@@ -354,12 +389,13 @@ Result:    ${result.verdict.toUpperCase()}: ${result.reason}`);
     process.exitCode = { pass: 0, fail: 1, invalid: 2 }[result.verdict];
   } catch (err) {
     if (!abort.signal.aborted) console.error(`load test: ${(err as Error).message}`);
-    process.exitCode = abort.signal.aborted ? 130 : 3;
+    process.exitCode = abort.signal.aborted && !crashed ? 130 : 3;
   } finally {
     await Promise.allSettled([...pending]);
     await Promise.all(viewers?.workers.map((w) => w.terminate()) ?? []);
     const removed = await cleanup();
     console.log(`Cleaned up ${removed} test vehicles, their GPS rows and live positions.`);
+    agent.destroy();
     await pool.end();
     redis.disconnect();
   }
