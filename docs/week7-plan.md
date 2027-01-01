@@ -8,6 +8,10 @@ many passengers watch at once, and find the load where it stops doing so.
 p95 is over 5 s; the target load passes; the README records the numbers, the machine and the
 breaking point; NFR1.1 in `docs/requirements.md` points to them.
 
+**Status: done** (branch `feat/load-test`: the 3 planned commits plus one fix to the script). Two
+changes from this plan: the script sends readings with `node:http` instead of `fetch` (ADR-014), and
+an extra run at 3,000 viewers narrowed the breaking point. Results: README, section "Performance".
+
 Baseline on 2027-01-01, `main` at `9e06dd9`: 222 unit tests (api 161, simulator 13, web 48) and
 65 e2e tests pass (CI green on PR #4).
 

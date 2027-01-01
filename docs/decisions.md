@@ -155,3 +155,33 @@ clock hour. CORS is closed unless `CORS_ORIGINS` names the web app.
 **Trade-off:** behind a reverse proxy the per-address limit needs `trust proxy` (week 8). Whoever
 fills the hourly cap blocks everyone else until the hour ends, which is the price of keeping the
 table small. Passengers cannot get an answer.
+
+## ADR-014: Load test with a local Node script
+
+**Decision:** the load test is a Node script (`npm run load:test`) that uses `node:http` and
+`socket.io-client`, runs only against an API, Postgres and Redis on the same machine, and judges a
+run by the p95 delay from the server receiving a reading to a viewer getting it. Viewers run in
+worker threads, and a run whose own event loop lags over 100 ms counts as invalid. It is not part
+of CI.
+
+**Why:**
+
+- The live map speaks Socket.IO, which k6 does not without extensions; the script reuses
+  libraries the API already has, so nothing new is installed.
+- NFR1.1 is about the map, so the measured delay ends at a viewer, not at the HTTP response.
+- p95 is the usual target for a service; one garbage-collection pause on a laptop should not fail
+  the run, but a slow tail of 1 in 20 messages should.
+- A load generator that cannot keep up makes the server look slow; checking its own lag keeps the
+  blame honest.
+- The script writes and deletes rows, so it refuses any host other than this machine. Shared CI
+  runners vary too much for timings.
+- `fetch` in Node 24 threw an uncaught error on macOS when the overloaded API closed a keep-alive
+  connection; `node:http` reports it as a normal request error.
+
+**Result:** the target load passes with p95 9 ms; one API process holds the 5 s target up to about
+200,000 messages a second (3,000 viewers at 200 vehicles) and fails at 4,000 viewers, where its
+one CPU core is full. The broadcast to every viewer is the limit; it stays until real numbers ask
+for a change (README, Performance).
+
+**Trade-off:** one machine with no real network gives optimistic network delay and pessimistic CPU,
+so the numbers show where the limit is, not what phones in Potsdam would see.

@@ -29,7 +29,7 @@ them.
 
 | ID     | Requirement                                                                  | How it will be verified                                                              |
 | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| NFR1.1 | Passenger map updates within **5 s** of the server receiving GPS data        | ✅ e2e test asserts < 5 s (≈10 ms locally); load test in week 7                      |
+| NFR1.1 | Passenger map updates within **5 s** of the server receiving GPS data        | ✅ e2e asserts < 5 s · load test p95 9 ms, 200 vehicles / 500 viewers (README)       |
 | NFR1.2 | ETA computed and returned in **< 2 s**                                       | ✅ e2e test asserts < 2 s (≈3 ms locally with 8 vehicles)                            |
 | NFR2.1 | Only admins can manage fleet and routes (role-based access)                  | ✅ e2e: every admin endpoint answers 401 without a session, 403 for a passenger      |
 | NFR3.2 | Crowding and ETA use clear visual indicators (colour-coded)                  | ✅ crowding: colour + icons + words · ETA: At stop / Leaving / min, colour + word    |
