@@ -7,7 +7,7 @@ stop, and how crowded it is.
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Status: week 6 of 8 done — live map, ETA, crowding history, admin, feedback.** Simulated vehicles report GPS and passenger counts,
+> **Status: week 7 of 8 done — live map, ETA, crowding history, admin, feedback, load test.** Simulated vehicles report GPS and passenger counts,
 > the API pushes them over WebSocket, and the map shows them moving in real time. Click a stop to
 > see when the next vehicles arrive. Passengers can send feedback from the map. Admins log in at
 > `/admin/` to manage the fleet and the lines and to review feedback.
@@ -188,6 +188,7 @@ and PATCH requests, and `POST /api/feedback`, must send JSON (415 otherwise).
 | `npm test`                        | Unit tests of every app           |
 | `npm run test:e2e -w apps/api`    | End-to-end tests (needs DB+Redis) |
 | `npm run eval:eta`                | Measure ETA accuracy (simulated)  |
+| `npm run load:test`               | Load test against the local API   |
 | `npm run lint` / `npm run format` | ESLint / Prettier                 |
 
 ## Project structure
@@ -276,6 +277,52 @@ Known limits:
 - Passengers get no answer, and messages are never deleted automatically.
 - The admin list does not refresh by itself when new feedback arrives.
 
+## Performance
+
+NFR1.1 asks that the map shows a reading within 5 s of the server receiving it. `npm run load:test`
+checks that under load: it adds test vehicles, sends their readings every 3 s, opens pretend map
+viewers over Socket.IO, and measures the time from the server receiving a reading to a viewer
+getting it. A run passes when 95 % of messages arrive within 5 s and under 1 % fail or go missing.
+Afterwards it deletes the test vehicles and their data. How and why:
+[ADR-014](docs/decisions.md#adr-014-load-test-with-a-local-node-script).
+
+```bash
+npm run build && npm start -w apps/api        # built API, not watch mode
+npm run load:test -- --vehicles 200 --viewers 500
+```
+
+Measured on 2027-01-01: Apple M4 Pro (12 cores, 24 GB), Node 24.15, one API process, Postgres 16
+and Redis 7 in Docker, load generator on the same machine. 2 minutes measured per run after 15 s
+warm-up; every vehicle reports every 3 s.
+
+| Vehicles | Viewers | Messages/s |      p50 |      p95 |      p99 | Failed POSTs | API CPU | Result   |
+| -------: | ------: | ---------: | -------: | -------: | -------: | -----------: | ------: | -------- |
+|      200 |     500 |     33,333 |     6 ms |     9 ms |    11 ms |            0 |       – | pass     |
+|      200 |   1,000 |     66,667 |     6 ms |    10 ms |    12 ms |            0 |       – | pass     |
+|      200 |   2,000 |    133,333 |    23 ms |    35 ms |    41 ms |            0 |       – | pass     |
+|      200 |   3,000 |    199,975 |   203 ms |   361 ms |   429 ms |    1 / 8,000 |    101% | pass     |
+|      200 |   4,000 |    256,433 | 5,748 ms | 9,323 ms | 9,696 ms |  753 / 8,000 |    100% | **fail** |
+|      400 |     500 |     66,667 |     4 ms |     7 ms |     9 ms |            0 |     37% | pass     |
+|      800 |     500 |    133,329 |     9 ms |    15 ms |    20 ms |            0 |     73% | pass     |
+
+The target (200 vehicles, 500 viewers) passes with p95 9 ms. What limits the API is the number of
+messages it sends out, vehicles × viewers, because every reading goes to every viewer. Up to about
+130,000 messages a second the delay stays in tens of milliseconds; near 200,000 the one CPU core a
+Node process uses is full and delays reach a few hundred milliseconds; above that messages queue up
+and the delay keeps growing until POSTs time out. The vehicle count alone costs little: 800 vehicles
+with 500 viewers used 73 % of a core.
+
+Known limits:
+
+- Everything ran on one machine with no real network, so phones on mobile data would see more
+  delay, while the API had to share the CPU with the load generator.
+- API CPU is one `ps` sample 80 s into the run, taken only for the last four runs.
+- In the failed run, POSTs that timed out were still processed by the server, so viewers got more
+  messages than the script expected; the p95 and the failed POSTs decide that run.
+- If the real fleet and audience outgrow one process, the next steps are sending each viewer only
+  the vehicles in its map area, grouping updates into one message per second, or several API
+  processes with the Socket.IO Redis adapter. None is built yet.
+
 ## Roadmap
 
 - [x] **Week 1** — monorepo, Docker, schema, GTFS import, seed, CI
@@ -283,7 +330,7 @@ Known limits:
 - [x] **Week 4** — ETA + crowding history
 - [x] **Week 5** — auth (role-based) + admin fleet/route management
 - [x] **Week 6** — feedback flow
-- [ ] **Week 7** — integration tests, load test for the 5-second update target
+- [x] **Week 7** — load test for the 5-second update target (integration tests: the e2e suite)
 - [ ] **Week 8** — deploy, demo GIF, write-up
 
 ## Docs
@@ -292,7 +339,7 @@ Known limits:
 - [Data model](docs/data-model.md)
 - [Architecture decisions](docs/decisions.md)
 - Plans: [week 4 (ETA)](docs/eta-week4-plan.md), [week 5 (admin)](docs/week5-plan.md),
-  [week 6 (feedback)](docs/week6-plan.md)
+  [week 6 (feedback)](docs/week6-plan.md), [week 7 (load test)](docs/week7-plan.md)
 
 ## License
 
